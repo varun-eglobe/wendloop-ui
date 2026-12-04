@@ -1,0 +1,1269 @@
+const ORDERS = [
+  {
+    id: "112-8472910-3345812",
+    channel: "Amazon",
+    received: "30 Nov 2026, 8:12 AM",
+    recipient: "Maria Chen",
+    destination: "Austin, TX",
+    itemsLabel: "2 items",
+    itemsDetail: "Echo Dot (5th Gen); Amazon Basics USB-C cable, 2-pack",
+    items: [
+      {
+        name: "Echo Dot (5th Gen)",
+        sku: "ED-5G-01",
+        qty: 1,
+        giftWrap: true,
+        giftMessage: "Happy Birthday! Hope you love it — Maria"
+      },
+      { name: "Amazon Basics USB-C cable, 2-pack", sku: "USBC-2P", qty: 1 }
+    ],
+    warehouse: "Austin",
+    merchant: "Northline Home",
+    stage: "Picking",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "1 Dec 2026",
+    orderNote: "Customer requested discreet outer packaging."
+  },
+  {
+    id: "#10482",
+    channel: "Shopify",
+    received: "30 Nov 2026, 7:04 AM",
+    recipient: "James Okonkwo",
+    destination: "Seattle, WA",
+    itemsLabel: "1 item",
+    itemsDetail: "Kindle Paperwhite (16 GB), Black",
+    items: [
+      { name: "Kindle Paperwhite (16 GB), Black", sku: "KPW-16B", qty: 1 }
+    ],
+    warehouse: "Dallas",
+    merchant: "Harbor & Oak",
+    stage: "Received",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "2 Dec 2026",
+    orderNote: "Leave package at the front porch if no answer."
+  },
+  {
+    id: "58219",
+    channel: "WooCommerce",
+    received: "29 Nov 2026, 6:40 PM",
+    recipient: "Sophie Laurent",
+    destination: "London, UK",
+    itemsLabel: "2 items",
+    itemsDetail: "Hydro Flask Wide Mouth 32 oz, Black × 2",
+    items: [
+      { name: "Hydro Flask Wide Mouth 32 oz, Black", sku: "HF-32B", qty: 2 }
+    ],
+    warehouse: "Chicago",
+    merchant: "Harbor & Oak",
+    stage: "On hold",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "1 Dec 2026",
+    orderNote: "Call on arrival — apartment gate code #4421."
+  },
+  {
+    id: "100045872",
+    channel: "Adobe Commerce",
+    received: "29 Nov 2026, 2:18 PM",
+    recipient: "Daniel Brooks",
+    destination: "Denver, CO",
+    itemsLabel: "1 item",
+    itemsDetail: "Sony WH-1000XM5 Headphones, Black",
+    items: [
+      { name: "Sony WH-1000XM5 Headphones, Black", sku: "SN-XM5B", qty: 1 }
+    ],
+    warehouse: "Newark",
+    merchant: "Summit Supply Co.",
+    stage: "Packing",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "30 Nov 2026"
+  },
+  {
+    id: "112-7745103-2286401",
+    channel: "Amazon",
+    received: "29 Nov 2026, 11:02 AM",
+    recipient: "Aisha Rahman",
+    destination: "Dubai, AE",
+    itemsLabel: "3 items",
+    itemsDetail: "Fire TV Stick 4K Max; Amazon Basics USB-C cable, 2-pack × 2",
+    items: [
+      {
+        name: "Fire TV Stick 4K Max",
+        sku: "FTV-4KM",
+        qty: 1,
+        giftWrap: true,
+        giftMessage: "Warmest wishes for the holidays!"
+      },
+      { name: "Amazon Basics USB-C cable, 2-pack", sku: "USBC-2P", qty: 2 }
+    ],
+    warehouse: "Los Angeles",
+    merchant: "Harbor & Oak",
+    stage: "Ready for shipper",
+    shipper: "Aramex",
+    tracking: "",
+    shipBy: "30 Nov 2026"
+  },
+  {
+    id: "#10461",
+    channel: "Shopify",
+    received: "28 Nov 2026, 4:46 PM",
+    recipient: "Robert Nguyen",
+    destination: "Chicago, IL",
+    itemsLabel: "4 items",
+    itemsDetail: "Echo Dot × 2; Fire TV Stick 4K Max; Hydro Flask 32 oz; Kindle Paperwhite",
+    items: [
+      { name: "Echo Dot (5th Gen)", sku: "ED-5G-01", qty: 2 },
+      { name: "Fire TV Stick 4K Max", sku: "FTV-4KM", qty: 1 },
+      { name: "Hydro Flask Wide Mouth 32 oz, Black", sku: "HF-32B", qty: 1 },
+      { name: "Kindle Paperwhite (16 GB), Black", sku: "KPW-16B", qty: 1 }
+    ],
+    warehouse: "Chicago",
+    merchant: "Northline Home",
+    stage: "Sent to shipper",
+    shipper: "UPS",
+    tracking: "1Z8493W20394817205",
+    shipBy: "29 Nov 2026",
+    orderNote: "Include printed invoice inside the box."
+  },
+  {
+    id: "113-6621840-7752104",
+    channel: "Amazon",
+    received: "28 Nov 2026, 9:15 AM",
+    recipient: "Priya Shah",
+    destination: "Portland, OR",
+    itemsLabel: "1 item",
+    itemsDetail: "Echo Dot (5th Gen), Charcoal",
+    items: [
+      {
+        name: "Echo Dot (5th Gen), Charcoal",
+        sku: "ED-5G-01",
+        qty: 1,
+        giftWrap: true,
+        giftMessage: "Congrats on the new place!"
+      }
+    ],
+    warehouse: "Austin",
+    merchant: "Northline Home",
+    stage: "Exception",
+    shipper: "FedEx",
+    tracking: "",
+    shipBy: "29 Nov 2026"
+  },
+  {
+    id: "58102",
+    channel: "WooCommerce",
+    received: "30 Nov 2026, 9:28 AM",
+    recipient: "Carlos Mendes",
+    destination: "Miami, FL",
+    itemsLabel: "3 items",
+    itemsDetail: "Amazon Basics USB-C cable, 2-pack × 3",
+    items: [
+      { name: "Amazon Basics USB-C cable, 2-pack", sku: "USBC-2P", qty: 3 }
+    ],
+    warehouse: "Dallas",
+    merchant: "Summit Supply Co.",
+    stage: "Picking",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "2 Dec 2026"
+  },
+  {
+    id: "#10490",
+    channel: "Shopify",
+    received: "28 Nov 2026, 1:33 PM",
+    recipient: "Elena Vasquez",
+    destination: "San Diego, CA",
+    itemsLabel: "1 item",
+    itemsDetail: "Hydro Flask Wide Mouth 32 oz, Black",
+    items: [
+      { name: "Hydro Flask Wide Mouth 32 oz, Black", sku: "HF-32B", qty: 1 }
+    ],
+    warehouse: "Los Angeles",
+    merchant: "Harbor & Oak",
+    stage: "Ready for shipper",
+    shipper: "FedEx",
+    tracking: "",
+    shipBy: "30 Nov 2026"
+  },
+  {
+    id: "100045901",
+    channel: "Adobe Commerce",
+    received: "27 Nov 2026, 3:20 PM",
+    recipient: "Noah Patel",
+    destination: "Newark, NJ",
+    itemsLabel: "2 items",
+    itemsDetail: "Kindle Paperwhite (16 GB); Echo Dot (5th Gen)",
+    items: [
+      { name: "Kindle Paperwhite (16 GB), Black", sku: "KPW-16B", qty: 1 },
+      { name: "Echo Dot (5th Gen)", sku: "ED-5G-01", qty: 1 }
+    ],
+    warehouse: "Newark",
+    merchant: "Northline Home",
+    stage: "Sent to shipper",
+    shipper: "UPS",
+    tracking: "1Z7762R50933184612",
+    shipBy: "28 Nov 2026"
+  },
+  {
+    id: "#10455",
+    channel: "Shopify",
+    received: "27 Nov 2026, 10:05 AM",
+    recipient: "Hannah Kim",
+    destination: "Boston, MA",
+    itemsLabel: "2 items",
+    itemsDetail: "Sony WH-1000XM5 Headphones; USB-C Cable",
+    items: [
+      { name: "Sony WH-1000XM5 Headphones, Black", sku: "SN-XM5B", qty: 1 },
+      { name: "Amazon Basics USB-C cable, 2-pack", sku: "USBC-2P", qty: 1 }
+    ],
+    warehouse: "Newark",
+    merchant: "Summit Supply Co.",
+    stage: "Sent to shipper",
+    shipper: "UPS",
+    tracking: "1Z4410A90283746190",
+    shipBy: "28 Nov 2026"
+  },
+  {
+    id: "114-2901847-5501928",
+    channel: "Amazon",
+    received: "26 Nov 2026, 5:42 PM",
+    recipient: "Lucas Meyer",
+    destination: "Phoenix, AZ",
+    itemsLabel: "1 item",
+    itemsDetail: "Fire TV Stick 4K Max",
+    items: [
+      { name: "Fire TV Stick 4K Max", sku: "FTV-4KM", qty: 1 }
+    ],
+    warehouse: "Los Angeles",
+    merchant: "Northline Home",
+    stage: "Packing",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "28 Nov 2026"
+  }
+];
+
+const CARRIER_OPTIONS = [
+  "UPS Ground – $10.00",
+  "UPS Next Day Delivery – $30.00",
+  "FedEx Home Delivery – $12.00",
+  "FedEx 2Day – $22.00",
+  "Aramex Express – $18.00",
+  "USPS Priority Mail – $8.50"
+];
+
+const WAREHOUSE_OPTIONS = [
+  "Austin",
+  "Chicago",
+  "Dallas",
+  "Los Angeles",
+  "Newark"
+];
+
+const SKU_LOCATIONS = {
+  "ED-5G-01": { rack: "A-04", bin: "B-12" },
+  "USBC-2P": { rack: "C-02", bin: "A-08" },
+  "KPW-16B": { rack: "A-09", bin: "D-03" },
+  "HF-32B": { rack: "B-11", bin: "C-05" },
+  "SN-XM5B": { rack: "D-01", bin: "A-02" },
+  "FTV-4KM": { rack: "A-06", bin: "B-19" }
+};
+
+function renderItemMeta(sku) {
+  const loc = SKU_LOCATIONS[sku] || { rack: "A-01", bin: "B-01" };
+  return `
+    <div class="item-meta-row">
+      <span class="sku">${escapeHtml(sku)}</span>
+      <span class="location-tag">Rack ${escapeHtml(loc.rack)}</span>
+      <span class="location-tag">Bin ${escapeHtml(loc.bin)}</span>
+    </div>
+  `;
+}
+
+function renderOrderNotes(order) {
+  if (!order.orderNote) return "";
+  return `
+    <div class="order-notes-box">
+      <div class="order-note-row"><span class="order-note-label">${escapeHtml(order.channel)} note:</span> ${escapeHtml(order.orderNote)}</div>
+    </div>
+  `;
+}
+
+function renderItemGiftWrap(item) {
+  if (!item.giftWrap && !item.giftMessage) return "";
+  return `
+    <div class="item-gift-box">
+      ${item.giftWrap ? `<span class="gift-wrap-badge">Gift wrap requested</span>` : ""}
+      ${
+        item.giftMessage
+          ? `<div class="order-note-row"><span class="order-note-label">Gift message:</span> &ldquo;${escapeHtml(item.giftMessage)}&rdquo;</div>`
+          : ""
+      }
+    </div>
+  `;
+}
+
+const STAGE_CLASS_MAP = {
+  "Picking": "stage-picking",
+  "Received": "stage-received",
+  "On hold": "stage-on-hold",
+  "Packing": "stage-packing",
+  "Ready for shipper": "stage-ready-for-shipper",
+  "Sent to shipper": "stage-sent-to-shipper",
+  "Exception": "stage-exception"
+};
+
+const state = {
+  search: "",
+  stage: "",
+  channel: "",
+  warehouse: "",
+  page: 1,
+  perPage: 10
+};
+
+const selected = new Set();
+const pickedProducts = new Set();
+const shipmentConfig = new Map();
+const expandedOrders = new Set();
+let activeView = null;
+let pickingMode = false;
+
+const searchInput = document.getElementById("searchInput");
+const stageFilter = document.getElementById("stageFilter");
+const channelFilter = document.getElementById("channelFilter");
+const warehouseFilter = document.getElementById("warehouseFilter");
+const clearAllBtn = document.getElementById("clearAllBtn");
+const orderList = document.getElementById("orderList");
+const emptyState = document.getElementById("emptyState");
+const pageNumbers = document.getElementById("pageNumbers");
+const prevPageBtn = document.getElementById("prevPageBtn");
+const nextPageBtn = document.getElementById("nextPageBtn");
+const perPageSelect = document.getElementById("perPageSelect");
+
+const availableCount = document.getElementById("availableCount");
+const selectAllBtn = document.getElementById("selectAllBtn");
+const selectedCount = document.getElementById("selectedCount");
+const rightTitle = document.getElementById("rightTitle");
+const rightSubtitle = document.getElementById("rightSubtitle");
+const rightContent = document.getElementById("rightContent");
+const mobileBackBtn = document.getElementById("mobileBackBtn");
+const mobileSelectedFab = document.getElementById("mobileSelectedFab");
+const mobileSelectedFabCount = document.getElementById("mobileSelectedFabCount");
+const orderDetailBackdrop = document.getElementById("orderDetailBackdrop");
+const orderDetailOffcanvas = document.getElementById("orderDetailOffcanvas");
+const orderDetailTitle = document.getElementById("orderDetailTitle");
+const orderDetailSubtitle = document.getElementById("orderDetailSubtitle");
+const orderDetailBody = document.getElementById("orderDetailBody");
+const closeOrderDetailBtn = document.getElementById("closeOrderDetailBtn");
+const allProductsBackdrop = document.getElementById("allProductsBackdrop");
+const allProductsModal = document.getElementById("allProductsModal");
+const allProductsSubtitle = document.getElementById("allProductsSubtitle");
+const allProductsSort = document.getElementById("allProductsSort");
+const allProductsCountPill = document.getElementById("allProductsCountPill");
+const allProductsBody = document.getElementById("allProductsBody");
+const closeAllProductsBtn = document.getElementById("closeAllProductsBtn");
+const closeAllProductsFooterBtn = document.getElementById("closeAllProductsFooterBtn");
+const toastEl = document.getElementById("toast");
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add("show");
+  clearTimeout(window.toastTimer);
+  window.toastTimer = setTimeout(() => {
+    toastEl.classList.remove("show");
+  }, 2600);
+}
+
+const selectedOrders = () => ORDERS.filter((o) => selected.has(o.id));
+const totalUnits = (list) =>
+  list.reduce((sum, o) => sum + o.items.reduce((s, p) => s + p.qty, 0), 0);
+const uniqueSkus = (list) =>
+  new Set(list.flatMap((o) => o.items.map((p) => p.sku))).size;
+
+function defaultCarrierForOrder(order) {
+  if (order.shipper === "UPS") return "UPS Ground – $10.00";
+  if (order.shipper === "FedEx") return "FedEx Home Delivery – $12.00";
+  if (order.shipper === "Aramex") return "Aramex Express – $18.00";
+  return "";
+}
+
+function getOrderShipments(order) {
+  if (order.items.length > 1) {
+    const mid = Math.ceil(order.items.length / 2);
+    const firstItems = order.items.slice(0, mid);
+    const secondItems = order.items.slice(mid);
+    const altWarehouse =
+      WAREHOUSE_OPTIONS.find((w) => w !== order.warehouse) || order.warehouse;
+    return [
+      {
+        id: "s1",
+        label: "Shipment 1",
+        warehouse: order.warehouse,
+        carrier: defaultCarrierForOrder(order),
+        items: firstItems
+      },
+      {
+        id: "s2",
+        label: "Shipment 2",
+        warehouse: altWarehouse,
+        carrier: defaultCarrierForOrder(order),
+        items: secondItems
+      }
+    ];
+  }
+
+  return [
+    {
+      id: "s1",
+      label: "Shipment 1",
+      warehouse: order.warehouse,
+      carrier: defaultCarrierForOrder(order),
+      items: order.items
+    }
+  ];
+}
+
+function getShipmentSettings(order, shipment) {
+  const key = `${order.id}::${shipment.id}`;
+  if (!shipmentConfig.has(key)) {
+    shipmentConfig.set(key, {
+      carrier: shipment.carrier,
+      warehouse: shipment.warehouse
+    });
+  }
+  return shipmentConfig.get(key);
+}
+
+function getFilteredOrders() {
+  const query = state.search.trim().toLowerCase();
+  return ORDERS.filter((order) => {
+    if (state.stage && order.stage !== state.stage) return false;
+    if (state.channel && order.channel !== state.channel) return false;
+    if (state.warehouse && order.warehouse !== state.warehouse) return false;
+    if (!query) return true;
+
+    const searchable = [
+      order.id,
+      order.channel,
+      order.recipient,
+      order.destination,
+      order.itemsDetail,
+      order.warehouse,
+      order.merchant,
+      order.stage,
+      order.shipper,
+      order.tracking
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return searchable.includes(query);
+  });
+}
+
+function renderOrders() {
+  const filtered = getFilteredOrders();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / state.perPage));
+  if (state.page > totalPages) state.page = totalPages;
+
+  const startIndex = (state.page - 1) * state.perPage;
+  const pageItems = filtered.slice(startIndex, startIndex + state.perPage);
+
+  availableCount.textContent = `${filtered.length} available`;
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((o) => selected.has(o.id));
+  selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
+
+  if (pageItems.length === 0) {
+    orderList.innerHTML = "";
+    emptyState.hidden = false;
+  } else {
+    emptyState.hidden = true;
+    orderList.innerHTML = pageItems
+      .map((order) => {
+        const isSelected = selected.has(order.id);
+
+        return `
+          <article class="order-card ${isSelected ? "is-selected" : ""}">
+            <input
+              type="checkbox"
+              class="row-checkbox"
+              aria-label="Select ${escapeHtml(order.id)}"
+              data-select="${escapeHtml(order.id)}"
+              ${isSelected ? "checked" : ""}
+            />
+            <div class="order-card-main">
+              <div class="order-card-id">${escapeHtml(order.id)}</div>
+              <div class="order-card-customer">${escapeHtml(order.recipient)}</div>
+              <div class="order-card-meta">
+                <span>${escapeHtml(order.received)}</span>
+                <span aria-hidden="true">·</span>
+                <span>${escapeHtml(order.channel)}</span>
+              </div>
+            </div>
+            <div class="order-card-actions">
+              <button type="button" class="view-btn" data-view="${escapeHtml(order.id)}">View</button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  orderList.querySelectorAll("[data-select]").forEach((el) => {
+    el.addEventListener("change", () => {
+      if (el.checked) {
+        selected.add(el.dataset.select);
+      } else {
+        selected.delete(el.dataset.select);
+      }
+      pickingMode = false;
+      renderOrders();
+    });
+  });
+
+  orderList.querySelectorAll(".order-card-main").forEach((el) => {
+    el.addEventListener("click", () => {
+      const card = el.closest(".order-card");
+      const checkbox = card && card.querySelector("[data-select]");
+      if (!checkbox) return;
+      if (selected.has(checkbox.dataset.select)) {
+        selected.delete(checkbox.dataset.select);
+      } else {
+        selected.add(checkbox.dataset.select);
+      }
+      pickingMode = false;
+      renderOrders();
+    });
+  });
+
+  orderList.querySelectorAll("[data-view]").forEach((el) => {
+    el.addEventListener("click", () => {
+      showOrder(el.dataset.view);
+    });
+  });
+
+  renderPagination(totalPages);
+  renderRight();
+}
+
+function renderPagination(totalPages) {
+  prevPageBtn.disabled = state.page <= 1;
+  nextPageBtn.disabled = state.page >= totalPages;
+
+  const buttons = [];
+  for (let p = 1; p <= totalPages; p += 1) {
+    const activeClass = p === state.page ? "is-active" : "";
+    buttons.push(
+      `<button type="button" class="page-btn ${activeClass}" data-page="${p}" aria-label="Go to page ${p}" ${
+        p === state.page ? 'aria-current="page"' : ""
+      }>${p}</button>`
+    );
+  }
+  pageNumbers.innerHTML = buttons.join("");
+}
+
+function showOrder(id) {
+  activeView = id;
+  renderOrderDetail();
+  orderDetailBackdrop.hidden = false;
+  orderDetailOffcanvas.hidden = false;
+}
+
+function closeOrderDetail() {
+  activeView = null;
+  orderDetailBackdrop.hidden = true;
+  orderDetailOffcanvas.hidden = true;
+}
+
+function renderOrderDetail() {
+  if (!activeView) return;
+  const o = ORDERS.find((x) => x.id === activeView);
+  if (!o) {
+    closeOrderDetail();
+    return;
+  }
+
+  const badgeClass = STAGE_CLASS_MAP[o.stage] || "stage-picking";
+  const isSelected = selected.has(o.id);
+  const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
+
+  orderDetailTitle.textContent = `Order ${o.id}`;
+  orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
+
+  orderDetailBody.innerHTML = `
+    <div class="detail-box">
+      <div class="detail-head">
+        <div>
+          <div class="detail-title">${escapeHtml(o.id)}</div>
+          <div class="detail-meta">${escapeHtml(o.recipient)} (${escapeHtml(o.destination)})</div>
+        </div>
+      </div>
+      <div class="detail-badges">
+        <span class="stage-badge ${badgeClass}">${escapeHtml(o.stage)}</span>
+        <span class="detail-meta">${escapeHtml(o.channel)} · ${escapeHtml(o.warehouse)} (${escapeHtml(o.merchant)})</span>
+      </div>
+      <div class="detail-meta" style="margin-top:10px">
+        Shipper: <strong>${escapeHtml(o.shipper)}</strong>${o.tracking ? ` · ${escapeHtml(o.tracking)}` : ""} · Ship by ${escapeHtml(o.shipBy)}
+      </div>
+      ${renderOrderNotes(o)}
+      <div class="detail-products">
+        <strong style="font-size:13px">Order items (${totalItemQty})</strong>
+        ${o.items
+          .map(
+            (p) => `
+              <div class="product-row">
+                <div>
+                  <div class="product-name">${escapeHtml(p.name)}</div>
+                  ${renderItemMeta(p.sku)}
+                  ${renderItemGiftWrap(p)}
+                </div>
+                <span class="qty-pill">× ${p.qty}</span>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+      <div class="drawer-actions-row">
+        <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
+        <button type="button" class="primary-btn" id="toggleFromViewBtn">
+          ${isSelected ? "Remove from selection" : "+ Add to selection"}
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
+  document.getElementById("toggleFromViewBtn").onclick = () => {
+    if (selected.has(o.id)) {
+      selected.delete(o.id);
+    } else {
+      selected.add(o.id);
+    }
+    closeOrderDetail();
+    renderOrders();
+  };
+}
+
+function renderRight() {
+  const list = selectedOrders();
+  selectedCount.textContent = `${list.length} selected`;
+  mobileSelectedFabCount.textContent = list.length;
+  mobileSelectedFab.hidden = list.length === 0;
+
+  if (pickingMode && list.length) {
+    showPicking();
+    return;
+  }
+
+  rightTitle.textContent = "Selected Orders";
+  rightSubtitle.textContent = "Orders added to your fulfillment batch";
+
+  if (!list.length) {
+    rightContent.innerHTML = `
+      <div class="drawer-empty">
+        <strong>Select orders to begin</strong>
+        <p>Check one or more orders from the left column. Their products and batch summary will appear here.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const units = totalUnits(list);
+  const hasCollapsed = list.some((o) => !expandedOrders.has(o.id));
+  rightContent.innerHTML = `
+    <div class="batch-summary">
+      <div class="summary-top">
+        <strong>Batch summary</strong>
+        <span class="stage-badge stage-ready-for-shipper">Ready to process</span>
+      </div>
+      <div class="summary-stats">
+        <div>
+          <div class="stat-number">${list.length}</div>
+          <div class="stat-label">Orders</div>
+        </div>
+        <div>
+          <div class="stat-number">${units}</div>
+          <div class="stat-label">Total units</div>
+        </div>
+        <div>
+          <div class="stat-number">${uniqueSkus(list)}</div>
+          <div class="stat-label">Unique SKUs</div>
+        </div>
+      </div>
+    </div>
+    <div class="selected-heading">
+      <strong>Orders in this batch</strong>
+      <div class="selected-heading-actions">
+        <button type="button" class="view-btn" id="viewAllProductsBtn">
+          View all products
+        </button>
+        <button type="button" class="toolbar-link-btn" id="toggleAllAccordionBtn">
+          ${hasCollapsed ? "Expand all" : "Collapse all"}
+        </button>
+        <button type="button" class="toolbar-link-btn" id="clearSelectionBtn">Clear selection</button>
+      </div>
+    </div>
+    <div class="selected-list">
+      ${list
+        .map((o) => {
+          const shipments = getOrderShipments(o);
+          const hasMultipleShipments = shipments.length > 1;
+          const isCollapsed = !expandedOrders.has(o.id);
+          const allOrderItems = shipments.flatMap((s) =>
+            s.items.map((p) => `${o.id}::${s.id}::${p.sku}`)
+          );
+          const totalItemsCount = allOrderItems.length;
+          const pickedItemsCount = allOrderItems.filter((k) =>
+            pickedProducts.has(k)
+          ).length;
+
+          let pickedStatusClass = "picked-status-none";
+          let pickedStatusLabel = `0/${totalItemsCount} picked`;
+          if (pickedItemsCount > 0 && pickedItemsCount < totalItemsCount) {
+            pickedStatusClass = "picked-status-partial";
+            pickedStatusLabel = `${pickedItemsCount}/${totalItemsCount} picked`;
+          } else if (totalItemsCount > 0 && pickedItemsCount === totalItemsCount) {
+            pickedStatusClass = "picked-status-all";
+            pickedStatusLabel = "All picked ✓";
+          }
+
+          return `
+            <article class="selected-card ${isCollapsed ? "is-collapsed" : ""}">
+              <div
+                class="selected-card-head"
+                role="button"
+                tabindex="0"
+                aria-expanded="${!isCollapsed}"
+                data-accordion-toggle="${escapeHtml(o.id)}"
+              >
+                <div>
+                  <div class="selected-id">${escapeHtml(o.id)}</div>
+                  <div class="selected-customer">${escapeHtml(o.recipient)} · ${escapeHtml(o.channel)}</div>
+                </div>
+                <div class="selected-card-head-actions">
+                  <span class="picked-status-badge ${pickedStatusClass}">${pickedStatusLabel}</span>
+                  <img src="assets/d3de6.svg" alt="" width="20" height="20" class="accordion-chevron" />
+                  <button type="button" class="remove-btn" aria-label="Remove ${escapeHtml(o.id)}" data-remove="${escapeHtml(o.id)}">&times;</button>
+                </div>
+              </div>
+              <div class="selected-card-body" ${isCollapsed ? "hidden" : ""}>
+                ${renderOrderNotes(o)}
+                ${shipments
+                  .map((s) => {
+                    const settings = getShipmentSettings(o, s);
+                    return `
+                      <div class="shipment-block">
+                        ${
+                          hasMultipleShipments
+                            ? `<div class="shipment-block-header">
+                                <span>${escapeHtml(s.label)}</span>
+                                <span class="shipment-block-count">${s.items.length} ${s.items.length === 1 ? "item" : "items"}</span>
+                              </div>`
+                            : ""
+                        }
+                        <div class="shipment-controls">
+                          <label class="shipment-field">
+                            <span class="shipment-field-label">Carrier</span>
+                            <div class="shipment-select-wrap">
+                              <select
+                                class="shipment-select"
+                                data-carrier-select="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
+                                aria-label="Choose carrier for ${escapeHtml(o.id)} ${escapeHtml(s.label)}"
+                              >
+                                <option value="">Choose carrier</option>
+                                ${CARRIER_OPTIONS.map(
+                                  (opt) =>
+                                    `<option value="${escapeHtml(opt)}" ${
+                                      settings.carrier === opt ? "selected" : ""
+                                    }>${escapeHtml(opt)}</option>`
+                                ).join("")}
+                              </select>
+                              <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
+                            </div>
+                          </label>
+                          <label class="shipment-field">
+                            <span class="shipment-field-label">Warehouse</span>
+                            <div class="shipment-select-wrap">
+                              <select
+                                class="shipment-select"
+                                data-warehouse-select="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
+                                aria-label="Choose warehouse for ${escapeHtml(o.id)} ${escapeHtml(s.label)}"
+                              >
+                                ${WAREHOUSE_OPTIONS.map(
+                                  (wh) =>
+                                    `<option value="${escapeHtml(wh)}" ${
+                                      settings.warehouse === wh ? "selected" : ""
+                                    }>${escapeHtml(wh)}</option>`
+                                ).join("")}
+                              </select>
+                              <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
+                            </div>
+                          </label>
+                        </div>
+                        <div class="product-list">
+                          ${s.items
+                            .map((p) => {
+                              const pickKey = `${o.id}::${s.id}::${p.sku}`;
+                              const isPicked = pickedProducts.has(pickKey);
+                              return `
+                                <div class="product-row ${isPicked ? "is-picked" : ""}">
+                                  <div>
+                                    <div class="product-name">${escapeHtml(p.name)}</div>
+                                    ${renderItemMeta(p.sku)}
+                                    ${renderItemGiftWrap(p)}
+                                  </div>
+                                  <div class="product-row-actions">
+                                    <span class="qty-pill">× ${p.qty}</span>
+                                    <button
+                                      type="button"
+                                      class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
+                                      data-pick="${escapeHtml(pickKey)}"
+                                      aria-pressed="${isPicked}"
+                                    >
+                                      ${isPicked ? "Picked ✓" : "Mark as picked"}
+                                    </button>
+                                  </div>
+                                </div>
+                              `;
+                            })
+                            .join("")}
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </article>
+          `;
+        })
+        .join("")}
+    </div>
+    <div class="drawer-footer">
+      <div class="next-note">
+        <strong>Next step:</strong> Generate a consolidated picklist, scan products and preserve individual order allocations. Each customer order will still be packed and shipped separately.
+      </div>
+      <button type="button" class="primary-btn" id="startPickingBtn">Start Batch Picking</button>
+    </div>
+  `;
+
+  document.getElementById("viewAllProductsBtn").onclick = openAllProductsModal;
+
+  document.getElementById("toggleAllAccordionBtn").onclick = () => {
+    const shouldExpand = list.some((o) => !expandedOrders.has(o.id));
+    list.forEach((o) => {
+      if (shouldExpand) {
+        expandedOrders.add(o.id);
+      } else {
+        expandedOrders.delete(o.id);
+      }
+    });
+    renderRight();
+  };
+
+  rightContent.querySelectorAll("[data-accordion-toggle]").forEach((head) => {
+    const toggle = (event) => {
+      if (event.target.closest("[data-remove]")) return;
+      const orderId = head.dataset.accordionToggle;
+      if (expandedOrders.has(orderId)) {
+        expandedOrders.delete(orderId);
+      } else {
+        expandedOrders.add(orderId);
+      }
+      renderRight();
+    };
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggle(event);
+      }
+    });
+  });
+
+  rightContent.querySelectorAll("[data-carrier-select]").forEach((sel) => {
+    sel.onchange = () => {
+      const key = sel.dataset.carrierSelect;
+      const current = shipmentConfig.get(key) || {};
+      shipmentConfig.set(key, { ...current, carrier: sel.value });
+    };
+  });
+
+  rightContent.querySelectorAll("[data-warehouse-select]").forEach((sel) => {
+    sel.onchange = () => {
+      const key = sel.dataset.warehouseSelect;
+      const current = shipmentConfig.get(key) || {};
+      shipmentConfig.set(key, { ...current, warehouse: sel.value });
+    };
+  });
+
+  rightContent.querySelectorAll("[data-pick]").forEach((btn) => {
+    btn.onclick = () => {
+      const key = btn.dataset.pick;
+      if (pickedProducts.has(key)) {
+        pickedProducts.delete(key);
+      } else {
+        pickedProducts.add(key);
+        toast("Product marked as picked.");
+      }
+      renderRight();
+    };
+  });
+
+  document.getElementById("clearSelectionBtn").onclick = () => {
+    selected.clear();
+    pickedProducts.clear();
+    expandedOrders.clear();
+    renderOrders();
+  };
+
+  rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
+    btn.onclick = () => {
+      const orderId = btn.dataset.remove;
+      selected.delete(orderId);
+      expandedOrders.delete(orderId);
+      [...pickedProducts].forEach((k) => {
+        if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
+      });
+      renderOrders();
+    };
+  });
+
+  document.getElementById("startPickingBtn").onclick = () => {
+    pickingMode = true;
+    showPicking();
+  };
+}
+
+function openAllProductsModal() {
+  renderAllProductsModal();
+  allProductsBackdrop.hidden = false;
+  allProductsModal.hidden = false;
+}
+
+function closeAllProductsModal() {
+  allProductsBackdrop.hidden = true;
+  allProductsModal.hidden = true;
+}
+
+function renderAllProductsModal() {
+  const list = selectedOrders();
+  const rows = [];
+
+  list.forEach((o) => {
+    const shipments = getOrderShipments(o);
+    shipments.forEach((s) => {
+      s.items.forEach((p) => {
+        const loc = SKU_LOCATIONS[p.sku] || { rack: "A-01", bin: "B-01" };
+        const pickKey = `${o.id}::${s.id}::${p.sku}`;
+        rows.push({
+          pickKey,
+          orderId: o.id,
+          recipient: o.recipient,
+          shipmentLabel: shipments.length > 1 ? s.label : "",
+          name: p.name,
+          sku: p.sku,
+          rack: loc.rack,
+          bin: loc.bin,
+          qty: p.qty,
+          isPicked: pickedProducts.has(pickKey)
+        });
+      });
+    });
+  });
+
+  const sortMode = allProductsSort.value;
+  rows.sort((a, b) => {
+    if (sortMode === "order-asc") return a.orderId.localeCompare(b.orderId);
+    if (sortMode === "order-desc") return b.orderId.localeCompare(a.orderId);
+    if (sortMode === "product-asc") return a.name.localeCompare(b.name);
+    if (sortMode === "rack-asc") return a.rack.localeCompare(b.rack);
+    if (sortMode === "bin-asc") return a.bin.localeCompare(b.bin);
+    return 0;
+  });
+
+  allProductsSubtitle.textContent = `${rows.length} product${rows.length === 1 ? "" : "s"} across ${list.length} selected order${list.length === 1 ? "" : "s"}`;
+  allProductsCountPill.textContent = `${rows.length} items`;
+
+  if (!rows.length) {
+    allProductsBody.innerHTML = `<div class="drawer-empty"><strong>No products selected</strong><p>Select one or more orders first.</p></div>`;
+    return;
+  }
+
+  allProductsBody.innerHTML = `
+    <table class="modal-products-table">
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Product</th>
+          <th>SKU</th>
+          <th>Rack</th>
+          <th>Bin</th>
+          <th>Qty</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows
+          .map(
+            (r) => `
+              <tr>
+                <td>
+                  <div class="modal-order-link">${escapeHtml(r.orderId)}</div>
+                  <div class="sku">${escapeHtml(r.recipient)}${r.shipmentLabel ? ` · ${escapeHtml(r.shipmentLabel)}` : ""}</div>
+                </td>
+                <td>${escapeHtml(r.name)}</td>
+                <td><span class="sku">${escapeHtml(r.sku)}</span></td>
+                <td><span class="location-tag">Rack ${escapeHtml(r.rack)}</span></td>
+                <td><span class="location-tag">Bin ${escapeHtml(r.bin)}</span></td>
+                <td><span class="qty-pill">× ${r.qty}</span></td>
+                <td>
+                  <button
+                    type="button"
+                    class="mark-picked-btn ${r.isPicked ? "is-picked" : ""}"
+                    data-modal-pick="${escapeHtml(r.pickKey)}"
+                    aria-pressed="${r.isPicked}"
+                  >
+                    ${r.isPicked ? "Picked ✓" : "Mark as picked"}
+                  </button>
+                </td>
+              </tr>
+            `
+          )
+          .join("")}
+      </tbody>
+    </table>
+  `;
+
+  allProductsBody.querySelectorAll("[data-modal-pick]").forEach((btn) => {
+    btn.onclick = () => {
+      const key = btn.dataset.modalPick;
+      if (pickedProducts.has(key)) {
+        pickedProducts.delete(key);
+      } else {
+        pickedProducts.add(key);
+        toast("Product marked as picked.");
+      }
+      renderAllProductsModal();
+      renderRight();
+    };
+  });
+}
+
+function showPicking() {
+  const list = selectedOrders();
+  if (!list.length) {
+    pickingMode = false;
+    renderRight();
+    return;
+  }
+
+  const skuMap = new Map();
+  list.forEach((o) =>
+    o.items.forEach((p) => {
+      const existing = skuMap.get(p.sku) || { name: p.name, qty: 0 };
+      existing.qty += p.qty;
+      skuMap.set(p.sku, existing);
+    })
+  );
+
+  rightTitle.textContent = "Batch Picking";
+  rightSubtitle.textContent = `${list.length} orders · ${totalUnits(list)} units`;
+
+  rightContent.innerHTML = `
+    <div class="detail-box">
+      <div class="detail-head">
+        <div>
+          <div class="detail-title">Picking checklist</div>
+          <div class="detail-meta">Scan each SKU to validate the batch quantity.</div>
+        </div>
+        <span class="selected-pill">${skuMap.size} SKUs</span>
+      </div>
+      <div class="scanner-box">
+        <label for="barcodeInput" class="scanner-label">Scan product barcode</label>
+        <div class="scanner-row">
+          <input id="barcodeInput" class="scanner-input" placeholder="Scan or enter barcode / SKU" />
+          <button type="button" class="scanner-validate-btn" id="validateScanBtn">Validate</button>
+        </div>
+        <div class="scanner-hint">Connect a USB / Bluetooth scanner or use a compatible device camera scanner.</div>
+      </div>
+      <div class="detail-products">
+        <strong style="font-size:13px">Products to pick</strong>
+        ${[...skuMap.entries()]
+          .map(
+            ([sku, p]) => `
+              <div class="product-row">
+                <div>
+                  <div class="product-name">${escapeHtml(p.name)}</div>
+                  ${renderItemMeta(sku)}
+                </div>
+                <span class="qty-pill">${p.qty} units</span>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+      <div class="drawer-actions-row">
+        <button type="button" class="secondary-btn" style="flex:1" id="backToBatchBtn">← Back</button>
+        <button type="button" class="primary-btn" style="flex:2" id="finishPickBtn">Complete picking</button>
+      </div>
+    </div>
+  `;
+
+  const barcodeInput = document.getElementById("barcodeInput");
+  const validateBtn = document.getElementById("validateScanBtn");
+
+  validateBtn.onclick = () => {
+    const val = barcodeInput.value.trim();
+    if (!val) {
+      toast("Scan or enter a barcode first.");
+      return;
+    }
+    const match = [...skuMap.keys()].find((s) => s.toLowerCase() === val.toLowerCase());
+    toast(
+      match
+        ? `SKU ${match} validated. Confirm the picked quantity.`
+        : "Barcode not matched. Check the product and try again."
+    );
+    barcodeInput.value = "";
+  };
+
+  barcodeInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") validateBtn.click();
+  });
+
+  document.getElementById("backToBatchBtn").onclick = () => {
+    pickingMode = false;
+    renderRight();
+  };
+
+  document.getElementById("finishPickBtn").onclick = () => {
+    toast("Demo only: picking completion requires scan and quantity confirmation.");
+  };
+}
+
+function syncSelectStyle(selectEl) {
+  selectEl.classList.toggle("has-value", Boolean(selectEl.value));
+}
+
+searchInput.addEventListener("input", (event) => {
+  state.search = event.target.value;
+  state.page = 1;
+  renderOrders();
+});
+
+[
+  [stageFilter, "stage"],
+  [channelFilter, "channel"],
+  [warehouseFilter, "warehouse"]
+].forEach(([el, key]) => {
+  el.addEventListener("change", (event) => {
+    state[key] = event.target.value;
+    state.page = 1;
+    syncSelectStyle(el);
+    renderOrders();
+  });
+});
+
+clearAllBtn.addEventListener("click", () => {
+  state.search = "";
+  state.stage = "";
+  state.channel = "";
+  state.warehouse = "";
+  state.page = 1;
+
+  searchInput.value = "";
+  stageFilter.value = "";
+  channelFilter.value = "";
+  warehouseFilter.value = "";
+  [stageFilter, channelFilter, warehouseFilter].forEach(syncSelectStyle);
+
+  renderOrders();
+});
+
+selectAllBtn.addEventListener("click", () => {
+  const filtered = getFilteredOrders();
+  const allSelected =
+    filtered.length > 0 && filtered.every((o) => selected.has(o.id));
+  filtered.forEach((o) => {
+    if (allSelected) {
+      selected.delete(o.id);
+    } else {
+      selected.add(o.id);
+    }
+  });
+  pickingMode = false;
+  renderOrders();
+});
+
+closeOrderDetailBtn.addEventListener("click", closeOrderDetail);
+orderDetailBackdrop.addEventListener("click", closeOrderDetail);
+closeAllProductsBtn.addEventListener("click", closeAllProductsModal);
+closeAllProductsFooterBtn.addEventListener("click", closeAllProductsModal);
+allProductsBackdrop.addEventListener("click", closeAllProductsModal);
+allProductsSort.addEventListener("change", renderAllProductsModal);
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (!allProductsModal.hidden) {
+      closeAllProductsModal();
+    } else if (!orderDetailOffcanvas.hidden) {
+      closeOrderDetail();
+    }
+  }
+});
+
+mobileSelectedFab.addEventListener("click", () => {
+  pickingMode = false;
+  document.body.classList.add("show-details");
+  renderRight();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+mobileBackBtn.addEventListener("click", () => {
+  activeView = null;
+  document.body.classList.remove("show-details");
+  renderRight();
+});
+
+pageNumbers.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-page]");
+  if (!btn) return;
+  state.page = Number(btn.dataset.page);
+  renderOrders();
+});
+
+prevPageBtn.addEventListener("click", () => {
+  if (state.page > 1) {
+    state.page -= 1;
+    renderOrders();
+  }
+});
+
+nextPageBtn.addEventListener("click", () => {
+  const totalPages = Math.max(1, Math.ceil(getFilteredOrders().length / state.perPage));
+  if (state.page < totalPages) {
+    state.page += 1;
+    renderOrders();
+  }
+});
+
+perPageSelect.addEventListener("change", (event) => {
+  state.perPage = Number(event.target.value);
+  state.page = 1;
+  renderOrders();
+});
+
+renderOrders();
