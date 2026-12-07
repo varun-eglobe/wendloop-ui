@@ -1,17 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Wendloop — Orders</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&display=swap"
-    rel="stylesheet"
-  />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <div class="app-shell">
     <!-- Top Header -->
@@ -61,252 +60,282 @@
     <!-- Main Content -->
     <main class="main-content">
       <div class="content-container">
-        <div class="page-surface">
-          <!-- Page Header -->
-          <div class="page-header">
-            <div class="page-header-left">
-              <div class="page-title-row">
-                <h1 class="page-title">Orders</h1>
-                <nav class="breadcrumb" aria-label="Breadcrumb">
-                  <a href="#" class="breadcrumb-link">Dashboard</a>
-                  <span class="breadcrumb-sep" aria-hidden="true">&gt;</span>
-                  <span class="breadcrumb-current" aria-current="page">Orders</span>
-                </nav>
-              </div>
-              <p class="page-subtitle">
-                Orders come in from your sales channels, move through the warehouse, then go out to a shipper.
-              </p>
-            </div>
-
-            <div class="fulfilled-status-widget" aria-label="Orders fulfilled summary">
-              <div class="fulfilled-metric">
-                <span class="fulfilled-icon" aria-hidden="true">&#10003;</span>
-                <div class="fulfilled-text">
-                  <span class="fulfilled-label">Orders Fulfilled</span>
-                  <span id="fulfilledCount" class="fulfilled-count-value">15</span>
-                </div>
-              </div>
-              <div class="fulfilled-divider" aria-hidden="true"></div>
-              <div class="fulfilled-controls">
-                <div class="shipment-select-wrap fulfilled-date-wrap">
-                  <select id="fulfilledDateFilter" class="shipment-select fulfilled-date-select" aria-label="Filter fulfilled orders by date">
-                    <option value="today" selected>Today</option>
-                    <option value="yesterday">Yesterday</option>
-                    <option value="week">Last 7 days</option>
-                    <option value="month">This month</option>
-                    <option value="custom">Custom range</option>
-                  </select>
-                  <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
-                </div>
-                <div id="fulfilledDateRange" class="fulfilled-date-range" hidden>
-                  <input
-                    type="date"
-                    id="fulfilledStartDate"
-                    class="fulfilled-date-input"
-                    aria-label="From date"
-                  />
-                  <span class="fulfilled-range-sep" aria-hidden="true">&ndash;</span>
-                  <input
-                    type="date"
-                    id="fulfilledEndDate"
-                    class="fulfilled-date-input"
-                    aria-label="To date"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Filter Bar -->
-          <section class="filter-card" aria-label="Filter orders">
-            <div class="filter-grid">
-              <div class="input-field search-field">
-                <input
-                  type="text"
-                  id="searchInput"
-                  class="text-input"
-                  placeholder="Search orders"
-                  aria-label="Search orders"
-                />
-                <img src="assets/ea25d.svg" alt="" width="24" height="24" class="field-icon-right" />
-              </div>
-
-              <div class="select-field">
-                <select id="stageFilter" class="native-select" aria-label="Filter by stage">
-                  <option value="">Stage</option>
-                  <option value="Received">Received</option>
-                  <option value="Picking">Picking</option>
-                  <option value="Packing">Packing</option>
-                  <option value="On hold">On hold</option>
-                  <option value="Ready for shipper">Ready for shipper</option>
-                  <option value="Sent to shipper">Sent to shipper</option>
-                  <option value="Exception">Exception</option>
-                </select>
-                <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
-              </div>
-
-              <div class="select-field">
-                <select id="channelFilter" class="native-select" aria-label="Filter by sales channel">
-                  <option value="">Sales channel</option>
-                  <option value="Amazon">Amazon</option>
-                  <option value="Shopify">Shopify</option>
-                  <option value="WooCommerce">WooCommerce</option>
-                  <option value="Adobe Commerce">Adobe Commerce</option>
-                </select>
-                <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
-              </div>
-
-              <div class="select-field">
-                <select id="warehouseFilter" class="native-select" aria-label="Filter by warehouse">
-                  <option value="">Warehouse</option>
-                  <option value="Austin">Austin</option>
-                  <option value="Chicago">Chicago</option>
-                  <option value="Dallas">Dallas</option>
-                  <option value="Los Angeles">Los Angeles</option>
-                  <option value="Newark">Newark</option>
-                </select>
-                <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
-              </div>
-
-              <div class="multi-select-field" id="assigneeFilterWrap">
-                <button
-                  type="button"
-                  id="assigneeFilterBtn"
-                  class="multi-select-btn"
-                  aria-haspopup="listbox"
-                  aria-expanded="false"
-                >
-                  <span id="assigneeFilterLabel">Assignee</span>
-                </button>
-                <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
-                <div id="assigneeFilterMenu" class="multi-select-menu" role="listbox" aria-multiselectable="true" hidden>
-                  <div id="assigneeCheckboxes" class="multi-select-options"></div>
-                </div>
-              </div>
-
-              <div class="select-field">
-                <select id="dateSortFilter" class="native-select" aria-label="Sort by date">
-                  <option value="desc" selected>Date: Newest</option>
-                  <option value="asc">Date: Oldest</option>
-                </select>
-                <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
-              </div>
-
-              <button type="button" id="clearAllBtn" class="clear-btn">
-                Clear all
+        <div class="content-shell">
+          <!-- Left Side Menu -->
+          <aside class="side-menu" aria-label="Order views">
+            <nav class="side-menu-nav" id="sideMenuNav">
+              <button type="button" class="side-menu-item is-active" data-order-view="ready" aria-current="page">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path
+                    d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                  <path d="m3.3 7 8.7 5 8.7-5" />
+                  <path d="M12 22V12" />
+                </svg>
+                <span>New</span>
               </button>
-
-              <button type="button" id="mobileFiltersBtn" class="mobile-filters-btn" aria-haspopup="dialog">
-                <span>Filters</span>
-                <span id="mobileFilterCount" class="filter-count-badge">1</span>
+              <button type="button" class="side-menu-item" data-order-view="shipped">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+                  <path d="M15 18H9" />
+                  <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
+                  <circle cx="17" cy="18" r="2" />
+                  <circle cx="7" cy="18" r="2" />
+                </svg>
+                <span>Shipped</span>
               </button>
-            </div>
-            <div id="activeFilterChips" class="active-filter-chips" hidden></div>
-          </section>
+              <button type="button" class="side-menu-item" data-order-view="on-hold">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="10" x2="10" y1="15" y2="9" />
+                  <line x1="14" x2="14" y1="15" y2="9" />
+                </svg>
+                <span>On Hold</span>
+              </button>
+              <button type="button" class="side-menu-item" data-order-view="kitting">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path
+                    d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+                  <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
+                  <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
+                </svg>
+                <span>Kitting</span>
+              </button>
+              <button type="button" class="side-menu-item" data-order-view="pickup">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                  <path d="M3 6h18" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                <span>Pickup</span>
+              </button>
+            </nav>
+          </aside>
 
-          <!-- 40% / 60% Split Fulfillment Workspace -->
-          <section class="workspace-split" aria-label="Orders fulfillment workspace">
-            <!-- Left Column (~40%): Minimal Order List -->
-            <div class="workspace-panel left-panel" aria-label="Order selection">
-              <div class="panel-top left-panel-top">
-                <div class="left-panel-title-group">
-                  <span class="panel-heading">Orders</span>
-                  <span class="selected-pill" id="availableCount">12 available</span>
-                </div>
-                <div class="panel-top-actions">
-                  <button type="button" id="bulkAssignBtn" class="view-btn bulk-assign-btn" disabled>Bulk Assign to</button>
-                  <button type="button" id="selectAllBtn" class="toolbar-link-btn">Select all</button>
-                </div>
-              </div>
-
-              <div id="orderList" class="order-card-list">
-                <!-- Populated by app.js -->
-              </div>
-
-              <div id="emptyState" class="empty-state" hidden>
-                <p>No orders match your current filters.</p>
-              </div>
-
-              <!-- Pagination Footer -->
-              <div class="pagination-bar">
-                <div class="pagination-center">
-                  <nav class="pagination-nav" aria-label="Pagination navigation">
-                    <button
-                      type="button"
-                      id="prevPageBtn"
-                      class="page-btn page-arrow"
-                      aria-label="Go to previous page"
-                      disabled
-                    >
-                      <img src="assets/5084e.svg" alt="" width="20" height="20" class="icon-20" />
-                    </button>
-                    <div id="pageNumbers" class="page-numbers">
-                      <!-- Populated by app.js -->
-                    </div>
-                    <button
-                      type="button"
-                      id="nextPageBtn"
-                      class="page-btn page-arrow"
-                      aria-label="Go to next page"
-                    >
-                      <img src="assets/4a181.svg" alt="" width="20" height="20" class="icon-20" />
-                    </button>
+          <div class="page-surface">
+            <!-- Page Header -->
+            <div class="page-header">
+              <div class="page-header-left">
+                <div class="page-title-row">
+                  <h1 class="page-title" id="pageTitle">New Orders</h1>
+                  <nav class="breadcrumb" aria-label="Breadcrumb">
+                    <a href="#" class="breadcrumb-link">Dashboard</a>
+                    <span class="breadcrumb-sep" aria-hidden="true">&gt;</span>
+                    <a href="#" class="breadcrumb-link">Orders</a>
+                    <span class="breadcrumb-sep" aria-hidden="true">&gt;</span>
+                    <span class="breadcrumb-current" id="breadcrumbCurrent" aria-current="page">New Orders</span>
                   </nav>
                 </div>
+                <p class="page-subtitle">
+                  Orders come in from your sales channels, move through the warehouse, then go out to a shipper.
+                </p>
+              </div>
 
-                <div class="per-page-control">
-                  <label for="perPageSelect" class="per-page-label">Per page</label>
-                  <div class="per-page-select-wrap">
-                    <select id="perPageSelect" class="per-page-select" aria-label="Rows per page">
-                      <option value="10" selected>10</option>
-                      <option value="25">25</option>
-                      <option value="50">50</option>
+              <div class="fulfilled-status-widget" aria-label="Orders fulfilled summary">
+                <div class="fulfilled-metric">
+                  <span class="fulfilled-icon" aria-hidden="true">&#10003;</span>
+                  <div class="fulfilled-text">
+                    <span class="fulfilled-label">Orders Fulfilled</span>
+                    <span id="fulfilledCount" class="fulfilled-count-value">15</span>
+                  </div>
+                </div>
+                <div class="fulfilled-divider" aria-hidden="true"></div>
+                <div class="fulfilled-controls">
+                  <div class="shipment-select-wrap fulfilled-date-wrap">
+                    <select id="fulfilledDateFilter" class="shipment-select fulfilled-date-select"
+                      aria-label="Filter fulfilled orders by date">
+                      <option value="today" selected>Today</option>
+                      <option value="yesterday">Yesterday</option>
+                      <option value="week">Last 7 days</option>
+                      <option value="month">This month</option>
+                      <option value="custom">Custom range</option>
                     </select>
-                    <img src="assets/d3de6.svg" alt="" width="24" height="24" class="per-page-chevron" />
+                    <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
+                  </div>
+                  <div id="fulfilledDateRange" class="fulfilled-date-range" hidden>
+                    <input type="date" id="fulfilledStartDate" class="fulfilled-date-input" aria-label="From date" />
+                    <span class="fulfilled-range-sep" aria-hidden="true">&ndash;</span>
+                    <input type="date" id="fulfilledEndDate" class="fulfilled-date-input" aria-label="To date" />
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Right Column (~60%): Selected Orders / Order Details / Batch Picking -->
-            <div class="workspace-panel right-panel" aria-label="Selected orders and details">
-              <div class="panel-top right-panel-top">
-                <div>
-                  <h2 id="rightTitle" class="right-panel-title">Selected Orders</h2>
-                  <p id="rightSubtitle" class="right-panel-subtitle">Orders added to your fulfillment batch</p>
+            <!-- Filter Bar -->
+            <section class="filter-card" aria-label="Filter orders">
+              <div class="filter-grid">
+                <div class="input-field search-field">
+                  <input type="text" id="searchInput" class="text-input" placeholder="Search orders"
+                    aria-label="Search orders" />
+                  <img src="assets/ea25d.svg" alt="" width="24" height="24" class="field-icon-right" />
                 </div>
-                <div class="right-panel-actions">
-                  <button type="button" id="mobileBackBtn" class="view-btn mobile-back-btn" hidden>&larr; Orders</button>
-                  <span id="selectedCount" class="selected-pill">0 selected</span>
+
+                <div class="select-field">
+                  <select id="stageFilter" class="native-select" aria-label="Filter by stage">
+                    <option value="">Stage</option>
+                    <option value="Received">Received</option>
+                    <option value="Picking">Picking</option>
+                    <option value="Packing">Packing</option>
+                    <option value="On hold">On hold</option>
+                    <option value="Ready for shipper">Ready for shipper</option>
+                    <option value="Sent to shipper">Sent to shipper</option>
+                    <option value="Exception">Exception</option>
+                  </select>
+                  <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
+                </div>
+
+                <div class="select-field">
+                  <select id="channelFilter" class="native-select" aria-label="Filter by sales channel">
+                    <option value="">Sales channel</option>
+                    <option value="Amazon">Amazon</option>
+                    <option value="Shopify">Shopify</option>
+                    <option value="WooCommerce">WooCommerce</option>
+                    <option value="Adobe Commerce">Adobe Commerce</option>
+                  </select>
+                  <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
+                </div>
+
+                <div class="select-field">
+                  <select id="warehouseFilter" class="native-select" aria-label="Filter by warehouse">
+                    <option value="">Warehouse</option>
+                    <option value="Austin">Austin</option>
+                    <option value="Chicago">Chicago</option>
+                    <option value="Dallas">Dallas</option>
+                    <option value="Los Angeles">Los Angeles</option>
+                    <option value="Newark">Newark</option>
+                  </select>
+                  <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
+                </div>
+
+                <div class="multi-select-field" id="assigneeFilterWrap">
+                  <button type="button" id="assigneeFilterBtn" class="multi-select-btn" aria-haspopup="listbox"
+                    aria-expanded="false">
+                    <span id="assigneeFilterLabel">Assignee</span>
+                  </button>
+                  <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
+                  <div id="assigneeFilterMenu" class="multi-select-menu" role="listbox" aria-multiselectable="true"
+                    hidden>
+                    <div id="assigneeCheckboxes" class="multi-select-options"></div>
+                  </div>
+                </div>
+
+                <div class="select-field">
+                  <select id="dateSortFilter" class="native-select" aria-label="Sort by date">
+                    <option value="desc" selected>Date: Newest</option>
+                    <option value="asc">Date: Oldest</option>
+                  </select>
+                  <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
+                </div>
+
+                <button type="button" id="clearAllBtn" class="clear-btn">
+                  Clear all
+                </button>
+
+                <button type="button" id="mobileFiltersBtn" class="mobile-filters-btn" aria-haspopup="dialog">
+                  <span>Filters</span>
+                  <span id="mobileFilterCount" class="filter-count-badge">1</span>
+                </button>
+              </div>
+              <div id="activeFilterChips" class="active-filter-chips" hidden></div>
+            </section>
+
+            <!-- 40% / 60% Split Fulfillment Workspace -->
+            <section class="workspace-split" aria-label="Orders fulfillment workspace">
+              <!-- Left Column (~40%): Minimal Order List -->
+              <div class="workspace-panel left-panel" aria-label="Order selection">
+                <div class="panel-top left-panel-top">
+                  <div class="left-panel-title-group">
+                    <span class="panel-heading">Orders</span>
+                    <span class="selected-pill" id="availableCount">12 available</span>
+                  </div>
+                  <div class="panel-top-actions">
+                    <button type="button" id="bulkAssignBtn" class="view-btn bulk-assign-btn" disabled>Bulk Assign
+                      to</button>
+                    <button type="button" id="selectAllBtn" class="toolbar-link-btn">Select all</button>
+                  </div>
+                </div>
+
+                <div id="orderList" class="order-card-list">
+                  <!-- Populated by app.js -->
+                </div>
+
+                <div id="emptyState" class="empty-state" hidden>
+                  <p>No orders match your current filters.</p>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="pagination-bar">
+                  <div class="pagination-center">
+                    <nav class="pagination-nav" aria-label="Pagination navigation">
+                      <button type="button" id="prevPageBtn" class="page-btn page-arrow"
+                        aria-label="Go to previous page" disabled>
+                        <img src="assets/5084e.svg" alt="" width="20" height="20" class="icon-20" />
+                      </button>
+                      <div id="pageNumbers" class="page-numbers">
+                        <!-- Populated by app.js -->
+                      </div>
+                      <button type="button" id="nextPageBtn" class="page-btn page-arrow" aria-label="Go to next page">
+                        <img src="assets/4a181.svg" alt="" width="20" height="20" class="icon-20" />
+                      </button>
+                    </nav>
+                  </div>
+
+                  <div class="per-page-control">
+                    <label for="perPageSelect" class="per-page-label">Per page</label>
+                    <div class="per-page-select-wrap">
+                      <select id="perPageSelect" class="per-page-select" aria-label="Rows per page">
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                      </select>
+                      <img src="assets/d3de6.svg" alt="" width="24" height="24" class="per-page-chevron" />
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div id="rightContent" class="right-panel-body"></div>
-            </div>
-          </section>
+
+              <!-- Right Column (~60%): Selected Orders / Order Details / Batch Picking -->
+              <div class="workspace-panel right-panel" aria-label="Selected orders and details">
+                <div class="panel-top right-panel-top">
+                  <div>
+                    <h2 id="rightTitle" class="right-panel-title">Selected Orders</h2>
+                    <p id="rightSubtitle" class="right-panel-subtitle">Orders added to your fulfillment batch</p>
+                  </div>
+                  <div class="right-panel-actions">
+                    <button type="button" id="mobileBackBtn" class="view-btn mobile-back-btn" hidden>&larr;
+                      Orders</button>
+                    <span id="selectedCount" class="selected-pill">0 selected</span>
+                  </div>
+                </div>
+                <div id="rightContent" class="right-panel-body"></div>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
     </main>
   </div>
 
   <!-- Mobile/Tablet Floating Selected Orders Button -->
-  <button
-    type="button"
-    id="mobileSelectedFab"
-    class="mobile-selected-fab"
-    hidden
-  >
+  <button type="button" id="mobileSelectedFab" class="mobile-selected-fab" hidden>
     Selected Orders (<span id="mobileSelectedFabCount">0</span>)
   </button>
 
   <!-- Order Details Off-Canvas -->
   <div id="orderDetailBackdrop" class="offcanvas-backdrop" hidden></div>
-  <aside id="orderDetailOffcanvas" class="order-offcanvas" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle" hidden>
+  <aside id="orderDetailOffcanvas" class="order-offcanvas" role="dialog" aria-modal="true"
+    aria-labelledby="orderDetailTitle" hidden>
     <div class="offcanvas-header">
       <div>
         <h2 id="orderDetailTitle" class="offcanvas-title">Order Details</h2>
         <p id="orderDetailSubtitle" class="offcanvas-subtitle">Individual order overview</p>
       </div>
-      <button type="button" id="closeOrderDetailBtn" class="offcanvas-close-btn" aria-label="Close order details">&times;</button>
+      <button type="button" id="closeOrderDetailBtn" class="offcanvas-close-btn"
+        aria-label="Close order details">&times;</button>
     </div>
     <div class="offcanvas-nav-bar">
       <span id="detailNavPos" class="offcanvas-nav-pos">1 of 1</span>
@@ -320,13 +349,15 @@
 
   <!-- All Selected Products Modal -->
   <div id="allProductsBackdrop" class="modal-backdrop" hidden></div>
-  <div id="allProductsModal" class="products-modal" role="dialog" aria-modal="true" aria-labelledby="allProductsModalTitle" hidden>
+  <div id="allProductsModal" class="products-modal" role="dialog" aria-modal="true"
+    aria-labelledby="allProductsModalTitle" hidden>
     <div class="modal-header">
       <div>
         <h2 id="allProductsModalTitle" class="offcanvas-title">All Selected Products</h2>
         <p id="allProductsSubtitle" class="offcanvas-subtitle">Products across selected orders</p>
       </div>
-      <button type="button" id="closeAllProductsBtn" class="offcanvas-close-btn" aria-label="Close all products modal">&times;</button>
+      <button type="button" id="closeAllProductsBtn" class="offcanvas-close-btn"
+        aria-label="Close all products modal">&times;</button>
     </div>
     <div class="modal-toolbar">
       <label class="modal-sort-label">
@@ -358,7 +389,8 @@
         <h2 id="assignModalTitle" class="offcanvas-title">Assign Order</h2>
         <p id="assignModalSubtitle" class="offcanvas-subtitle">Choose an assignee for this order</p>
       </div>
-      <button type="button" id="closeAssignModalBtn" class="offcanvas-close-btn" aria-label="Close assign modal">&times;</button>
+      <button type="button" id="closeAssignModalBtn" class="offcanvas-close-btn"
+        aria-label="Close assign modal">&times;</button>
     </div>
     <div class="assign-modal-body">
       <label class="shipment-field">
@@ -377,13 +409,15 @@
 
   <!-- Mobile/Tablet Filter Modal -->
   <div id="mobileFilterBackdrop" class="modal-backdrop" hidden></div>
-  <div id="mobileFilterModal" class="mobile-filter-modal" role="dialog" aria-modal="true" aria-labelledby="mobileFilterModalTitle" hidden>
+  <div id="mobileFilterModal" class="mobile-filter-modal" role="dialog" aria-modal="true"
+    aria-labelledby="mobileFilterModalTitle" hidden>
     <div class="modal-header">
       <div>
         <h2 id="mobileFilterModalTitle" class="offcanvas-title">Filter Orders</h2>
         <p class="offcanvas-subtitle">Narrow orders by stage, channel, warehouse or assignee</p>
       </div>
-      <button type="button" id="closeMobileFilterBtn" class="offcanvas-close-btn" aria-label="Close filters">&times;</button>
+      <button type="button" id="closeMobileFilterBtn" class="offcanvas-close-btn"
+        aria-label="Close filters">&times;</button>
     </div>
     <div class="mobile-filter-body">
       <label class="shipment-field">
@@ -456,13 +490,15 @@
 
   <!-- Print Label Confirmation Modal -->
   <div id="printConfirmBackdrop" class="modal-backdrop" hidden></div>
-  <div id="printConfirmModal" class="print-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="printConfirmTitle" hidden>
+  <div id="printConfirmModal" class="print-confirm-modal" role="dialog" aria-modal="true"
+    aria-labelledby="printConfirmTitle" hidden>
     <div class="modal-header">
       <div>
         <h2 id="printConfirmTitle" class="offcanvas-title">Confirm Print Label</h2>
         <p id="printConfirmSubtitle" class="offcanvas-subtitle">Review shipments before printing</p>
       </div>
-      <button type="button" id="closePrintConfirmBtn" class="offcanvas-close-btn" aria-label="Close print confirmation">&times;</button>
+      <button type="button" id="closePrintConfirmBtn" class="offcanvas-close-btn"
+        aria-label="Close print confirmation">&times;</button>
     </div>
     <div id="printConfirmBody" class="print-confirm-body"></div>
     <div class="modal-footer assign-modal-footer">
@@ -476,4 +512,5 @@
 
   <script src="app.js"></script>
 </body>
+
 </html>

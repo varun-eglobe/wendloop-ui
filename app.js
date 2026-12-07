@@ -348,6 +348,7 @@ const STAGE_CLASS_MAP = {
 };
 
 const state = {
+  orderView: "ready",
   search: "",
   stage: "",
   channel: "",
@@ -380,6 +381,9 @@ function getOrderAssignee(orderId) {
 }
 
 const searchInput = document.getElementById("searchInput");
+const sideMenuNav = document.getElementById("sideMenuNav");
+const pageTitle = document.getElementById("pageTitle");
+const breadcrumbCurrent = document.getElementById("breadcrumbCurrent");
 const stageFilter = document.getElementById("stageFilter");
 const channelFilter = document.getElementById("channelFilter");
 const warehouseFilter = document.getElementById("warehouseFilter");
@@ -547,6 +551,15 @@ function getShipmentSettings(order, shipment) {
 function getFilteredOrders() {
   const query = state.search.trim().toLowerCase();
     const filtered = ORDERS.filter((order) => {
+      if (state.orderView === "shipped" && order.stage !== "Sent to shipper") {
+        return false;
+      }
+      if (state.orderView === "on-hold" && order.stage !== "On hold") {
+        return false;
+      }
+      if (state.orderView === "kitting" || state.orderView === "pickup") {
+        return false;
+      }
       if (state.stage && order.stage !== state.stage) return false;
       if (state.channel && order.channel !== state.channel) return false;
       if (state.warehouse && order.warehouse !== state.warehouse) return false;
@@ -1980,6 +1993,35 @@ document.addEventListener("keydown", (event) => {
     renderOrders();
   });
 
-  updateFulfilledCount();
+  const VIEW_LABELS = {
+  ready: "New Orders",
+  shipped: "Shipped Orders",
+  "on-hold": "On Hold Orders",
+  kitting: "Kitting Orders",
+  pickup: "Pickup Orders"
+};
+
+sideMenuNav.querySelectorAll("[data-order-view]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const view = btn.dataset.orderView;
+    state.orderView = view;
+    state.page = 1;
+    sideMenuNav.querySelectorAll("[data-order-view]").forEach((item) => {
+      const active = item.dataset.orderView === view;
+      item.classList.toggle("is-active", active);
+      if (active) {
+        item.setAttribute("aria-current", "page");
+      } else {
+        item.removeAttribute("aria-current");
+      }
+    });
+    const label = VIEW_LABELS[view] || "Ready to Ship";
+    pageTitle.textContent = label;
+    breadcrumbCurrent.textContent = label;
+    renderOrders();
+  });
+});
+
+updateFulfilledCount();
   renderAssigneeFilter();
   renderOrders();
