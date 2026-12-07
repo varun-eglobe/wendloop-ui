@@ -368,6 +368,8 @@ const ASSIGNEE_OPTIONS = [
 ];
 
 const selected = new Set();
+const orderNumbers = new Map();
+let nextOrderNumber = 1;
 const pickedProducts = new Set();
 const shipmentConfig = new Map();
 const expandedOrders = new Set();
@@ -375,6 +377,34 @@ const orderAssignees = new Map();
 let activeView = null;
 let assignTargetOrderIds = [];
 let pickingMode = false;
+
+function selectOrder(orderId) {
+  selected.add(orderId);
+  if (!orderNumbers.has(orderId)) {
+    orderNumbers.set(orderId, nextOrderNumber++);
+  }
+}
+
+function deselectOrder(orderId) {
+  selected.delete(orderId);
+  orderNumbers.delete(orderId);
+  expandedOrders.delete(orderId);
+  [...pickedProducts].forEach((k) => {
+    if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
+  });
+  if (selected.size === 0) {
+    orderNumbers.clear();
+    nextOrderNumber = 1;
+  }
+}
+
+function clearAllSelectedOrders() {
+  selected.clear();
+  orderNumbers.clear();
+  nextOrderNumber = 1;
+  expandedOrders.clear();
+  pickedProducts.clear();
+}
 
 function getOrderAssignee(orderId) {
   return orderAssignees.get(orderId) || "Me";
@@ -488,7 +518,10 @@ function toast(message) {
   }, 2600);
 }
 
-const selectedOrders = () => ORDERS.filter((o) => selected.has(o.id));
+const selectedOrders = () =>
+  ORDERS.filter((o) => selected.has(o.id)).sort(
+    (a, b) => (orderNumbers.get(a.id) || 0) - (orderNumbers.get(b.id) || 0)
+  );
 const totalUnits = (list) =>
   list.reduce((sum, o) => sum + o.items.reduce((s, p) => s + p.qty, 0), 0);
 const uniqueSkus = (list) =>
@@ -660,9 +693,9 @@ function renderOrders() {
       orderList.querySelectorAll("[data-select]").forEach((el) => {
         el.addEventListener("change", () => {
           if (el.checked) {
-            selected.add(el.dataset.select);
+            selectOrder(el.dataset.select);
           } else {
-            selected.delete(el.dataset.select);
+            deselectOrder(el.dataset.select);
           }
           pickingMode = false;
           renderOrders();
@@ -675,9 +708,9 @@ function renderOrders() {
           const checkbox = card && card.querySelector("[data-select]");
           if (!checkbox || checkbox.disabled) return;
           if (selected.has(checkbox.dataset.select)) {
-            selected.delete(checkbox.dataset.select);
+            deselectOrder(checkbox.dataset.select);
           } else {
-            selected.add(checkbox.dataset.select);
+            selectOrder(checkbox.dataset.select);
           }
           pickingMode = false;
           renderOrders();
@@ -857,9 +890,9 @@ function renderOrderDetail() {
       document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
       document.getElementById("toggleFromViewBtn").onclick = () => {
         if (selected.has(o.id)) {
-          selected.delete(o.id);
+          deselectOrder(o.id);
         } else {
-          selected.add(o.id);
+          selectOrder(o.id);
         }
         closeOrderDetail();
         renderOrders();
@@ -951,6 +984,9 @@ function renderRight() {
             const pickedItemsCount = allOrderItems.filter((k) =>
               pickedProducts.has(k)
             ).length;
+            const orderCarriersReady = shipments.every((s) =>
+              Boolean(getShipmentSettings(o, s).carrier)
+            );
 
             let pickedStatusClass = "picked-status-none";
             let pickedStatusLabel = `0/${totalItemsCount} picked`;
@@ -959,8 +995,9 @@ function renderRight() {
               pickedStatusLabel = `${pickedItemsCount}/${totalItemsCount} picked`;
             } else if (totalItemsCount > 0 && pickedItemsCount === totalItemsCount) {
               pickedStatusClass = "picked-status-all";
-              pickedStatusLabel = "All picked ✓";
+              pickedStatusLabel = `All picked <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`;
             }
+            const orderNum = orderNumbers.get(o.id) || "";
 
             return `
             <article class="selected-card ${isCollapsed ? "is-collapsed" : ""}">
@@ -971,11 +1008,25 @@ function renderRight() {
                 aria-expanded="${!isCollapsed}"
                 data-accordion-toggle="${escapeHtml(o.id)}"
               >
-                <div>
-                  <div class="selected-id">${escapeHtml(o.id)}</div>
-                  <div class="selected-customer">${escapeHtml(o.recipient)} · ${escapeHtml(o.channel)}</div>
+                <div class="selected-card-title-group">
+                  <span class="selected-order-num">${escapeHtml(orderNum)}</span>
+                  <div>
+                    <div class="selected-id">${escapeHtml(o.id)}</div>
+                    <div class="selected-customer">${escapeHtml(o.recipient)} · ${escapeHtml(o.channel)}</div>
+                  </div>
                 </div>
                 <div class="selected-card-head-actions">
+                  <span
+                    class="shipment-status-icon ${orderCarriersReady ? "shipment-status-ready" : "shipment-status-pending"}"
+                    title="${orderCarriersReady ? "Carrier selected" : "Carrier not selected"}"
+                    aria-label="${orderCarriersReady ? "Carrier selected" : "Carrier not selected"}"
+                  >
+                    ${
+                      orderCarriersReady
+                        ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`
+                        : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>`
+                    }
+                  </span>
                   <span class="picked-status-badge ${pickedStatusClass}">${pickedStatusLabel}</span>
                   <img src="assets/d3de6.svg" alt="" width="20" height="20" class="accordion-chevron" />
                   <button type="button" class="remove-btn" aria-label="Remove ${escapeHtml(o.id)}" data-remove="${escapeHtml(o.id)}">&times;</button>
@@ -1161,20 +1212,13 @@ function renderRight() {
       });
 
       document.getElementById("clearSelectionBtn").onclick = () => {
-        selected.clear();
-        pickedProducts.clear();
-        expandedOrders.clear();
+        clearAllSelectedOrders();
         renderOrders();
       };
 
       rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
         btn.onclick = () => {
-          const orderId = btn.dataset.remove;
-          selected.delete(orderId);
-          expandedOrders.delete(orderId);
-          [...pickedProducts].forEach((k) => {
-            if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
-          });
+          deselectOrder(btn.dataset.remove);
           renderOrders();
         };
       });
@@ -1498,9 +1542,9 @@ searchInput.addEventListener("input", (event) => {
       selectableFiltered.every((o) => selected.has(o.id));
     selectableFiltered.forEach((o) => {
       if (allSelected) {
-        selected.delete(o.id);
+        deselectOrder(o.id);
       } else {
-        selected.add(o.id);
+        selectOrder(o.id);
       }
     });
     pickingMode = false;
@@ -1778,11 +1822,7 @@ document.addEventListener("keydown", (event) => {
     assignTargetOrderIds.forEach((orderId) => {
       orderAssignees.set(orderId, nextAssignee);
       if (nextAssignee !== "Me") {
-        selected.delete(orderId);
-        expandedOrders.delete(orderId);
-        [...pickedProducts].forEach((k) => {
-          if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
-        });
+        deselectOrder(orderId);
       }
     });
     const msg =

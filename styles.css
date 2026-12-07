@@ -1385,6 +1385,27 @@ select {
   border-bottom: none;
 }
 
+.selected-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.selected-order-num {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background-color: var(--bg-table-head);
+  color: var(--brand-blue);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
 .selected-card-head-actions {
   display: inline-flex;
   align-items: center;
@@ -1399,6 +1420,9 @@ select {
   font-size: 11px;
   font-weight: 600;
   line-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   white-space: nowrap;
 }
 
@@ -1415,6 +1439,28 @@ select {
 .picked-status-all {
   background-color: #d4edda;
   color: #2e7d32;
+}
+
+.shipment-status-icon {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.shipment-status-ready {
+  background-color: #d4edda;
+  color: #2e7d32;
+}
+
+.shipment-status-pending {
+  background-color: var(--bg-pill-gray);
+  color: var(--text-gray-500);
 }
 
 .accordion-chevron {
@@ -2366,6 +2412,17 @@ select {
 
   .modal-footer .secondary-btn {
     width: 100%;
+  }
+
+  .modal-footer.assign-modal-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .modal-footer.assign-modal-footer .assign-save-btn {
+    width: 100%;
+    padding: 0 12px;
   }
 }
 
