@@ -426,7 +426,7 @@ select {
 
 .filter-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr auto;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr 1fr auto;
   gap: 12px;
   align-items: center;
 }

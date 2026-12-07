@@ -329,11 +329,10 @@ function renderItemGiftWrap(item) {
   return `
     <div class="item-gift-box">
       ${item.giftWrap ? `<span class="gift-wrap-badge">Gift wrap requested</span>` : ""}
-      ${
-        item.giftMessage
-          ? `<div class="order-note-row"><span class="order-note-label">Gift message:</span> &ldquo;${escapeHtml(item.giftMessage)}&rdquo;</div>`
-          : ""
-      }
+      ${item.giftMessage
+      ? `<div class="order-note-row"><span class="order-note-label">Gift message:</span> &ldquo;${escapeHtml(item.giftMessage)}&rdquo;</div>`
+      : ""
+    }
     </div>
   `;
 }
@@ -354,6 +353,7 @@ const state = {
   channel: "",
   warehouse: "",
   assignees: new Set(["Me"]),
+  dateSort: "desc",
   page: 1,
   perPage: 10
 };
@@ -388,6 +388,7 @@ const assigneeFilterBtn = document.getElementById("assigneeFilterBtn");
 const assigneeFilterLabel = document.getElementById("assigneeFilterLabel");
 const assigneeFilterMenu = document.getElementById("assigneeFilterMenu");
 const assigneeCheckboxes = document.getElementById("assigneeCheckboxes");
+const dateSortFilter = document.getElementById("dateSortFilter");
 const clearAllBtn = document.getElementById("clearAllBtn");
 const mobileFiltersBtn = document.getElementById("mobileFiltersBtn");
 const mobileFilterCount = document.getElementById("mobileFilterCount");
@@ -398,6 +399,7 @@ const closeMobileFilterBtn = document.getElementById("closeMobileFilterBtn");
 const mobileStageFilter = document.getElementById("mobileStageFilter");
 const mobileChannelFilter = document.getElementById("mobileChannelFilter");
 const mobileWarehouseFilter = document.getElementById("mobileWarehouseFilter");
+const mobileDateSortFilter = document.getElementById("mobileDateSortFilter");
 const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
 const mobileFilterClearBtn = document.getElementById("mobileFilterClearBtn");
 const mobileFilterApplyBtn = document.getElementById("mobileFilterApplyBtn");
@@ -534,64 +536,72 @@ function getShipmentSettings(order, shipment) {
 
 function getFilteredOrders() {
   const query = state.search.trim().toLowerCase();
-  return ORDERS.filter((order) => {
-    if (state.stage && order.stage !== state.stage) return false;
-    if (state.channel && order.channel !== state.channel) return false;
-    if (state.warehouse && order.warehouse !== state.warehouse) return false;
-    if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
-      return false;
-    }
-    if (!query) return true;
+    const filtered = ORDERS.filter((order) => {
+      if (state.stage && order.stage !== state.stage) return false;
+      if (state.channel && order.channel !== state.channel) return false;
+      if (state.warehouse && order.warehouse !== state.warehouse) return false;
+      if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
+        return false;
+      }
+      if (!query) return true;
 
-    const searchable = [
-      order.id,
-      order.channel,
-      order.recipient,
-      order.destination,
-      order.itemsDetail,
-      order.warehouse,
-      order.merchant,
-      order.stage,
-      order.shipper,
-      order.tracking
-    ]
-      .join(" ")
-      .toLowerCase();
+      const searchable = [
+        order.id,
+        order.channel,
+        order.recipient,
+        order.destination,
+        order.itemsDetail,
+        order.warehouse,
+        order.merchant,
+        order.stage,
+        order.shipper,
+        order.tracking
+      ]
+        .join(" ")
+        .toLowerCase();
 
-    return searchable.includes(query);
-  });
-}
+      return searchable.includes(query);
+    });
+
+    filtered.sort((a, b) => {
+      const timeA = Date.parse(a.received) || 0;
+      const timeB = Date.parse(b.received) || 0;
+      return state.dateSort === "asc" ? timeA - timeB : timeB - timeA;
+    });
+
+    return filtered;
+  }
 
 function renderOrders() {
-  const filtered = getFilteredOrders();
-  const totalPages = Math.max(1, Math.ceil(filtered.length / state.perPage));
-  if (state.page > totalPages) state.page = totalPages;
+      const filtered = getFilteredOrders();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.perPage));
+      if (state.page > totalPages) state.page = totalPages;
 
-  const startIndex = (state.page - 1) * state.perPage;
-  const pageItems = filtered.slice(startIndex, startIndex + state.perPage);
+      const startIndex = (state.page - 1) * state.perPage;
+      const pageItems = filtered.slice(startIndex, startIndex + state.perPage);
 
-  availableCount.textContent = `${filtered.length} available`;
-  const selectableFiltered = filtered.filter(
-    (o) => getOrderAssignee(o.id) === "Me"
-  );
-  const allFilteredSelected =
-    selectableFiltered.length > 0 &&
-    selectableFiltered.every((o) => selected.has(o.id));
-  selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
+      availableCount.textContent = `${filtered.length} available`;
+      const selectableFiltered = filtered.filter(
+        (o) => getOrderAssignee(o.id) === "Me"
+      );
+      const allFilteredSelected =
+        selectableFiltered.length > 0 &&
+        selectableFiltered.every((o) => selected.has(o.id));
+      selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
 
-  if (pageItems.length === 0) {
-    orderList.innerHTML = "";
-    emptyState.hidden = false;
-  } else {
-    emptyState.hidden = true;
-    orderList.innerHTML = pageItems
-      .map((order) => {
-        const isSelected = selected.has(order.id);
-        const assignee = getOrderAssignee(order.id);
-        const isAssignedToMe = assignee === "Me";
-        const totalQty = order.items.reduce((sum, p) => sum + p.qty, 0);
+      if (pageItems.length === 0) {
+        orderList.innerHTML = "";
+        emptyState.hidden = false;
+      } else {
+        emptyState.hidden = true;
+        orderList.innerHTML = pageItems
+          .map((order) => {
+            const isSelected = selected.has(order.id);
+            const assignee = getOrderAssignee(order.id);
+            const isAssignedToMe = assignee === "Me";
+            const totalQty = order.items.reduce((sum, p) => sum + p.qty, 0);
 
-        return `
+            return `
           <article class="order-card ${isSelected ? "is-selected" : ""} ${!isAssignedToMe ? "is-locked" : ""}">
             <input
               type="checkbox"
@@ -619,130 +629,129 @@ function renderOrders() {
             </div>
           </article>
         `;
-      })
-      .join("");
-  }
-
-  orderList.querySelectorAll("[data-select]").forEach((el) => {
-    el.addEventListener("change", () => {
-      if (el.checked) {
-        selected.add(el.dataset.select);
-      } else {
-        selected.delete(el.dataset.select);
+          })
+          .join("");
       }
-      pickingMode = false;
-      renderOrders();
-    });
-  });
 
-  orderList.querySelectorAll(".order-card-main").forEach((el) => {
-    el.addEventListener("click", () => {
-      const card = el.closest(".order-card");
-      const checkbox = card && card.querySelector("[data-select]");
-      if (!checkbox || checkbox.disabled) return;
-      if (selected.has(checkbox.dataset.select)) {
-        selected.delete(checkbox.dataset.select);
-      } else {
-        selected.add(checkbox.dataset.select);
-      }
-      pickingMode = false;
-      renderOrders();
-    });
-  });
+      orderList.querySelectorAll("[data-select]").forEach((el) => {
+        el.addEventListener("change", () => {
+          if (el.checked) {
+            selected.add(el.dataset.select);
+          } else {
+            selected.delete(el.dataset.select);
+          }
+          pickingMode = false;
+          renderOrders();
+        });
+      });
 
-  orderList.querySelectorAll("[data-assign]").forEach((el) => {
-    el.addEventListener("click", () => {
-      openAssignModal(el.dataset.assign);
-    });
-  });
+      orderList.querySelectorAll(".order-card-main").forEach((el) => {
+        el.addEventListener("click", () => {
+          const card = el.closest(".order-card");
+          const checkbox = card && card.querySelector("[data-select]");
+          if (!checkbox || checkbox.disabled) return;
+          if (selected.has(checkbox.dataset.select)) {
+            selected.delete(checkbox.dataset.select);
+          } else {
+            selected.add(checkbox.dataset.select);
+          }
+          pickingMode = false;
+          renderOrders();
+        });
+      });
 
-  orderList.querySelectorAll("[data-view]").forEach((el) => {
-    el.addEventListener("click", () => {
-      showOrder(el.dataset.view);
-    });
-  });
+      orderList.querySelectorAll("[data-assign]").forEach((el) => {
+        el.addEventListener("click", () => {
+          openAssignModal(el.dataset.assign);
+        });
+      });
 
-  renderPagination(totalPages);
-  renderRight();
-  updateMobileFilterUI();
-}
+      orderList.querySelectorAll("[data-view]").forEach((el) => {
+        el.addEventListener("click", () => {
+          showOrder(el.dataset.view);
+        });
+      });
+
+      renderPagination(totalPages);
+      renderRight();
+      updateMobileFilterUI();
+    }
 
 function renderPagination(totalPages) {
-  prevPageBtn.disabled = state.page <= 1;
-  nextPageBtn.disabled = state.page >= totalPages;
+      prevPageBtn.disabled = state.page <= 1;
+      nextPageBtn.disabled = state.page >= totalPages;
 
-  const buttons = [];
-  for (let p = 1; p <= totalPages; p += 1) {
-    const activeClass = p === state.page ? "is-active" : "";
-    buttons.push(
-      `<button type="button" class="page-btn ${activeClass}" data-page="${p}" aria-label="Go to page ${p}" ${
-        p === state.page ? 'aria-current="page"' : ""
-      }>${p}</button>`
-    );
-  }
-  pageNumbers.innerHTML = buttons.join("");
-}
+      const buttons = [];
+      for (let p = 1; p <= totalPages; p += 1) {
+        const activeClass = p === state.page ? "is-active" : "";
+        buttons.push(
+          `<button type="button" class="page-btn ${activeClass}" data-page="${p}" aria-label="Go to page ${p}" ${p === state.page ? 'aria-current="page"' : ""
+          }>${p}</button>`
+        );
+      }
+      pageNumbers.innerHTML = buttons.join("");
+    }
 
 function showOrder(id) {
-  activeView = id;
-  renderOrderDetail();
-  orderDetailBackdrop.hidden = false;
-  orderDetailOffcanvas.hidden = false;
-}
+      activeView = id;
+      renderOrderDetail();
+      orderDetailBackdrop.hidden = false;
+      orderDetailOffcanvas.hidden = false;
+    }
 
 function closeOrderDetail() {
-  activeView = null;
-  orderDetailBackdrop.hidden = true;
-  orderDetailOffcanvas.hidden = true;
-}
+      activeView = null;
+      orderDetailBackdrop.hidden = true;
+      orderDetailOffcanvas.hidden = true;
+    }
 
 function getDetailNavList() {
-  return selected.size > 0 ? selectedOrders() : getFilteredOrders();
-}
+      return selected.size > 0 ? selectedOrders() : getFilteredOrders();
+    }
 
 function renderOrderDetail() {
-  if (!activeView) return;
-  const o = ORDERS.find((x) => x.id === activeView);
-  if (!o) {
-    closeOrderDetail();
-    return;
-  }
+      if (!activeView) return;
+      const o = ORDERS.find((x) => x.id === activeView);
+      if (!o) {
+        closeOrderDetail();
+        return;
+      }
 
-  const navList = getDetailNavList();
-  const navIdx = navList.findIndex((x) => x.id === o.id);
-  const scopeLabel = selected.size > 0 ? "Selected" : "Filtered";
-  if (navList.length === 0) {
-    detailNavPos.textContent = "0 orders";
-    detailPrevBtn.disabled = true;
-    detailNextBtn.disabled = true;
-  } else if (navIdx === -1) {
-    detailNavPos.textContent = `${scopeLabel} (${navList.length})`;
-    detailPrevBtn.disabled = true;
-    detailNextBtn.disabled = false;
-  } else {
-    detailNavPos.textContent = `${scopeLabel}: ${navIdx + 1} of ${navList.length}`;
-    detailPrevBtn.disabled = navIdx <= 0;
-    detailNextBtn.disabled = navIdx >= navList.length - 1;
-  }
+      const navList = getDetailNavList();
+      const navIdx = navList.findIndex((x) => x.id === o.id);
+      const scopeLabel = selected.size > 0 ? "Selected" : "Filtered";
+      if (navList.length === 0) {
+        detailNavPos.textContent = "0 orders";
+        detailPrevBtn.disabled = true;
+        detailNextBtn.disabled = true;
+      } else if (navIdx === -1) {
+        detailNavPos.textContent = `${scopeLabel} (${navList.length})`;
+        detailPrevBtn.disabled = true;
+        detailNextBtn.disabled = false;
+      } else {
+        detailNavPos.textContent = `${scopeLabel}: ${navIdx + 1} of ${navList.length}`;
+        detailPrevBtn.disabled = navIdx <= 0;
+        detailNextBtn.disabled = navIdx >= navList.length - 1;
+      }
 
-  const badgeClass = STAGE_CLASS_MAP[o.stage] || "stage-picking";
-  const isSelected = selected.has(o.id);
-  const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
+      const badgeClass = STAGE_CLASS_MAP[o.stage] || "stage-picking";
+      const isSelected = selected.has(o.id);
+      const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
 
-  const assignee = getOrderAssignee(o.id);
-  const isAssignedToMe = assignee === "Me";
-  const detailsMeta = getOrderDetailsMeta(o);
-  const subtotal = o.items.reduce(
-    (sum, p) => sum + (SKU_PRICES[p.sku] || 25) * p.qty,
-    0
-  );
-  const tax = +(subtotal * 0.08).toFixed(2);
-  const orderTotal = +(subtotal + tax).toFixed(2);
+      const assignee = getOrderAssignee(o.id);
+      const isAssignedToMe = assignee === "Me";
+      const detailsMeta = getOrderDetailsMeta(o);
+      const subtotal = o.items.reduce(
+        (sum, p) => sum + (SKU_PRICES[p.sku] || 25) * p.qty,
+        0
+      );
+      const tax = +(subtotal * 0.08).toFixed(2);
+      const orderTotal = +(subtotal + tax).toFixed(2);
 
-  orderDetailTitle.textContent = `Order ${o.id}`;
-  orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
+      orderDetailTitle.textContent = `Order ${o.id}`;
+      orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
 
-  orderDetailBody.innerHTML = `
+      orderDetailBody.innerHTML = `
     <div class="detail-box">
       <div class="detail-head">
         <div>
@@ -821,58 +830,58 @@ function renderOrderDetail() {
     </div>
   `;
 
-  document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
-  document.getElementById("toggleFromViewBtn").onclick = () => {
-    if (selected.has(o.id)) {
-      selected.delete(o.id);
-    } else {
-      selected.add(o.id);
+      document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
+      document.getElementById("toggleFromViewBtn").onclick = () => {
+        if (selected.has(o.id)) {
+          selected.delete(o.id);
+        } else {
+          selected.add(o.id);
+        }
+        closeOrderDetail();
+        renderOrders();
+      };
     }
-    closeOrderDetail();
-    renderOrders();
-  };
-}
 
 function renderRight() {
-  const list = selectedOrders();
-  selectedCount.textContent = `${list.length} selected`;
-  mobileSelectedFabCount.textContent = list.length;
-  mobileSelectedFab.hidden = list.length === 0;
+      const list = selectedOrders();
+      selectedCount.textContent = `${list.length} selected`;
+      mobileSelectedFabCount.textContent = list.length;
+      mobileSelectedFab.hidden = list.length === 0;
 
-  if (pickingMode && list.length) {
-    showPicking();
-    return;
-  }
+      if (pickingMode && list.length) {
+        showPicking();
+        return;
+      }
 
-  rightTitle.textContent = "Selected Orders";
-  rightSubtitle.textContent = "Orders added to your fulfillment batch";
+      rightTitle.textContent = "Selected Orders";
+      rightSubtitle.textContent = "Orders added to your fulfillment batch";
 
-  if (!list.length) {
-    rightContent.innerHTML = `
+      if (!list.length) {
+        rightContent.innerHTML = `
       <div class="drawer-empty">
         <strong>Select orders to begin</strong>
         <p>Check one or more orders from the left column. Their products and batch summary will appear here.</p>
       </div>
     `;
-    return;
-  }
+        return;
+      }
 
-  const units = totalUnits(list);
-  const hasCollapsed = list.some((o) => !expandedOrders.has(o.id));
-  const allBatchProductsPicked = list.every((o) =>
-    getOrderShipments(o).every((s) =>
-      s.items.every((p) => pickedProducts.has(`${o.id}::${s.id}::${p.sku}`))
-    )
-  );
-  const allCarriersSelected = list.every((o) =>
-    getOrderShipments(o).every((s) => Boolean(getShipmentSettings(o, s).carrier))
-  );
-  const readyToPrintLabel = allBatchProductsPicked && allCarriersSelected;
-  const totalShipmentsCount = list.reduce(
-    (sum, o) => sum + getOrderShipments(o).length,
-    0
-  );
-  rightContent.innerHTML = `
+      const units = totalUnits(list);
+      const hasCollapsed = list.some((o) => !expandedOrders.has(o.id));
+      const allBatchProductsPicked = list.every((o) =>
+        getOrderShipments(o).every((s) =>
+          s.items.every((p) => pickedProducts.has(`${o.id}::${s.id}::${p.sku}`))
+        )
+      );
+      const allCarriersSelected = list.every((o) =>
+        getOrderShipments(o).every((s) => Boolean(getShipmentSettings(o, s).carrier))
+      );
+      const readyToPrintLabel = allBatchProductsPicked && allCarriersSelected;
+      const totalShipmentsCount = list.reduce(
+        (sum, o) => sum + getOrderShipments(o).length,
+        0
+      );
+      rightContent.innerHTML = `
     <div class="batch-summary">
       <div class="summary-top">
         <strong>Batch summary</strong>
@@ -907,29 +916,29 @@ function renderRight() {
     </div>
     <div class="selected-list">
       ${list
-        .map((o) => {
-          const shipments = getOrderShipments(o);
-          const hasMultipleShipments = shipments.length > 1;
-          const isCollapsed = !expandedOrders.has(o.id);
-          const allOrderItems = shipments.flatMap((s) =>
-            s.items.map((p) => `${o.id}::${s.id}::${p.sku}`)
-          );
-          const totalItemsCount = allOrderItems.length;
-          const pickedItemsCount = allOrderItems.filter((k) =>
-            pickedProducts.has(k)
-          ).length;
+          .map((o) => {
+            const shipments = getOrderShipments(o);
+            const hasMultipleShipments = shipments.length > 1;
+            const isCollapsed = !expandedOrders.has(o.id);
+            const allOrderItems = shipments.flatMap((s) =>
+              s.items.map((p) => `${o.id}::${s.id}::${p.sku}`)
+            );
+            const totalItemsCount = allOrderItems.length;
+            const pickedItemsCount = allOrderItems.filter((k) =>
+              pickedProducts.has(k)
+            ).length;
 
-          let pickedStatusClass = "picked-status-none";
-          let pickedStatusLabel = `0/${totalItemsCount} picked`;
-          if (pickedItemsCount > 0 && pickedItemsCount < totalItemsCount) {
-            pickedStatusClass = "picked-status-partial";
-            pickedStatusLabel = `${pickedItemsCount}/${totalItemsCount} picked`;
-          } else if (totalItemsCount > 0 && pickedItemsCount === totalItemsCount) {
-            pickedStatusClass = "picked-status-all";
-            pickedStatusLabel = "All picked ✓";
-          }
+            let pickedStatusClass = "picked-status-none";
+            let pickedStatusLabel = `0/${totalItemsCount} picked`;
+            if (pickedItemsCount > 0 && pickedItemsCount < totalItemsCount) {
+              pickedStatusClass = "picked-status-partial";
+              pickedStatusLabel = `${pickedItemsCount}/${totalItemsCount} picked`;
+            } else if (totalItemsCount > 0 && pickedItemsCount === totalItemsCount) {
+              pickedStatusClass = "picked-status-all";
+              pickedStatusLabel = "All picked ✓";
+            }
 
-          return `
+            return `
             <article class="selected-card ${isCollapsed ? "is-collapsed" : ""}">
               <div
                 class="selected-card-head"
@@ -951,18 +960,17 @@ function renderRight() {
               <div class="selected-card-body" ${isCollapsed ? "hidden" : ""}>
                 ${renderOrderNotes(o)}
                 ${shipments
-                  .map((s) => {
-                    const settings = getShipmentSettings(o, s);
-                    return `
+                .map((s) => {
+                  const settings = getShipmentSettings(o, s);
+                  return `
                       <div class="shipment-block">
-                        ${
-                          hasMultipleShipments
-                            ? `<div class="shipment-block-header">
+                        ${hasMultipleShipments
+                      ? `<div class="shipment-block-header">
                                 <span>${escapeHtml(s.label)}</span>
                                 <span class="shipment-block-count">${s.items.length} ${s.items.length === 1 ? "item" : "items"}</span>
                               </div>`
-                            : ""
-                        }
+                      : ""
+                    }
                         <div class="shipment-controls">
                           <label class="shipment-field">
                             <span class="shipment-field-label">Carrier</span>
@@ -974,11 +982,10 @@ function renderRight() {
                               >
                                 <option value="">Choose carrier</option>
                                 ${CARRIER_OPTIONS.map(
-                                  (opt) =>
-                                    `<option value="${escapeHtml(opt)}" ${
-                                      settings.carrier === opt ? "selected" : ""
-                                    }>${escapeHtml(opt)}</option>`
-                                ).join("")}
+                      (opt) =>
+                        `<option value="${escapeHtml(opt)}" ${settings.carrier === opt ? "selected" : ""
+                        }>${escapeHtml(opt)}</option>`
+                    ).join("")}
                               </select>
                               <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
                             </div>
@@ -992,11 +999,10 @@ function renderRight() {
                                 aria-label="Choose warehouse for ${escapeHtml(o.id)} ${escapeHtml(s.label)}"
                               >
                                 ${WAREHOUSE_OPTIONS.map(
-                                  (wh) =>
-                                    `<option value="${escapeHtml(wh)}" ${
-                                      settings.warehouse === wh ? "selected" : ""
-                                    }>${escapeHtml(wh)}</option>`
-                                ).join("")}
+                      (wh) =>
+                        `<option value="${escapeHtml(wh)}" ${settings.warehouse === wh ? "selected" : ""
+                        }>${escapeHtml(wh)}</option>`
+                    ).join("")}
                               </select>
                               <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
                             </div>
@@ -1004,10 +1010,10 @@ function renderRight() {
                         </div>
                         <div class="product-list">
                           ${s.items
-                            .map((p) => {
-                              const pickKey = `${o.id}::${s.id}::${p.sku}`;
-                              const isPicked = pickedProducts.has(pickKey);
-                              return `
+                      .map((p) => {
+                        const pickKey = `${o.id}::${s.id}::${p.sku}`;
+                        const isPicked = pickedProducts.has(pickKey);
+                        return `
                                 <div class="product-row ${isPicked ? "is-picked" : ""}">
                                   <div>
                                     <div class="product-name">${escapeHtml(p.name)}</div>
@@ -1027,12 +1033,11 @@ function renderRight() {
                                   </div>
                                 </div>
                               `;
-                            })
-                            .join("")}
+                      })
+                      .join("")}
                         </div>
-                        ${
-                          settings.carrier
-                            ? `<div class="shipment-footer">
+                        ${settings.carrier
+                      ? `<div class="shipment-footer">
                                 <button
                                   type="button"
                                   class="print-label-sm-btn"
@@ -1041,190 +1046,187 @@ function renderRight() {
                                   Print Label
                                 </button>
                               </div>`
-                            : ""
-                        }
+                      : ""
+                    }
                       </div>
                     `;
-                  })
-                  .join("")}
+                })
+                .join("")}
               </div>
             </article>
           `;
-        })
-        .join("")}
+          })
+          .join("")}
     </div>
-    ${
-      readyToPrintLabel
-        ? `<div class="drawer-footer">
+    ${readyToPrintLabel
+          ? `<div class="drawer-footer">
             <div class="next-note">
               <strong>Ready to ship:</strong> All items are picked and shipping carriers are selected for every order.
             </div>
             <button type="button" class="primary-btn print-label-btn" id="printOrdersLabelBtn">Print Orders Label</button>
           </div>`
-        : ""
-    }
+          : ""
+        }
   `;
 
-  document.getElementById("viewAllProductsBtn").onclick = openAllProductsModal;
+      document.getElementById("viewAllProductsBtn").onclick = openAllProductsModal;
 
-  document.getElementById("toggleAllAccordionBtn").onclick = () => {
-    const shouldExpand = list.some((o) => !expandedOrders.has(o.id));
-    list.forEach((o) => {
-      if (shouldExpand) {
-        expandedOrders.add(o.id);
-      } else {
-        expandedOrders.delete(o.id);
-      }
-    });
-    renderRight();
-  };
+      document.getElementById("toggleAllAccordionBtn").onclick = () => {
+        const shouldExpand = list.some((o) => !expandedOrders.has(o.id));
+        list.forEach((o) => {
+          if (shouldExpand) {
+            expandedOrders.add(o.id);
+          } else {
+            expandedOrders.delete(o.id);
+          }
+        });
+        renderRight();
+      };
 
-  rightContent.querySelectorAll("[data-accordion-toggle]").forEach((head) => {
-    const toggle = (event) => {
-      if (event.target.closest("[data-remove]")) return;
-      const orderId = head.dataset.accordionToggle;
-      if (expandedOrders.has(orderId)) {
-        expandedOrders.delete(orderId);
-      } else {
-        expandedOrders.add(orderId);
-      }
-      renderRight();
-    };
-    head.addEventListener("click", toggle);
-    head.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        toggle(event);
-      }
-    });
-  });
-
-  rightContent.querySelectorAll("[data-carrier-select]").forEach((sel) => {
-    sel.onchange = () => {
-      const key = sel.dataset.carrierSelect;
-      const current = shipmentConfig.get(key) || {};
-      shipmentConfig.set(key, { ...current, carrier: sel.value });
-      renderRight();
-    };
-  });
-
-  rightContent.querySelectorAll("[data-warehouse-select]").forEach((sel) => {
-    sel.onchange = () => {
-      const key = sel.dataset.warehouseSelect;
-      const current = shipmentConfig.get(key) || {};
-      shipmentConfig.set(key, { ...current, warehouse: sel.value });
-    };
-  });
-
-  rightContent.querySelectorAll("[data-pick]").forEach((btn) => {
-    btn.onclick = () => {
-      const key = btn.dataset.pick;
-      if (pickedProducts.has(key)) {
-        pickedProducts.delete(key);
-      } else {
-        pickedProducts.add(key);
-        toast("Product marked as picked.");
-      }
-      renderRight();
-    };
-  });
-
-  document.getElementById("clearSelectionBtn").onclick = () => {
-    selected.clear();
-    pickedProducts.clear();
-    expandedOrders.clear();
-    renderOrders();
-  };
-
-  rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
-    btn.onclick = () => {
-      const orderId = btn.dataset.remove;
-      selected.delete(orderId);
-      expandedOrders.delete(orderId);
-      [...pickedProducts].forEach((k) => {
-        if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
-      });
-      renderOrders();
-    };
-  });
-
-  rightContent.querySelectorAll("[data-print-shipment]").forEach((btn) => {
-    btn.onclick = () => {
-      const [orderId, shipmentLabel] = btn.dataset.printShipment.split("::");
-      toast(`Printing label for ${orderId} (${shipmentLabel}).`);
-    };
-  });
-
-  const printOrdersLabelBtn = document.getElementById("printOrdersLabelBtn");
-  if (printOrdersLabelBtn) {
-    printOrdersLabelBtn.onclick = () => {
-      toast(
-        `Printing labels for ${list.length} order${
-          list.length === 1 ? "" : "s"
-        } (${totalShipmentsCount} shipment${
-          totalShipmentsCount === 1 ? "" : "s"
-        }).`
-      );
-    };
-  }
-}
-
-function openAllProductsModal() {
-  renderAllProductsModal();
-  allProductsBackdrop.hidden = false;
-  allProductsModal.hidden = false;
-}
-
-function closeAllProductsModal() {
-  allProductsBackdrop.hidden = true;
-  allProductsModal.hidden = true;
-}
-
-function renderAllProductsModal() {
-  const list = selectedOrders();
-  const rows = [];
-
-  list.forEach((o) => {
-    const shipments = getOrderShipments(o);
-    shipments.forEach((s) => {
-      s.items.forEach((p) => {
-        const loc = SKU_LOCATIONS[p.sku] || { rack: "A-01", bin: "B-01" };
-        const pickKey = `${o.id}::${s.id}::${p.sku}`;
-        rows.push({
-          pickKey,
-          orderId: o.id,
-          recipient: o.recipient,
-          shipmentLabel: shipments.length > 1 ? s.label : "",
-          name: p.name,
-          sku: p.sku,
-          rack: loc.rack,
-          bin: loc.bin,
-          qty: p.qty,
-          isPicked: pickedProducts.has(pickKey)
+      rightContent.querySelectorAll("[data-accordion-toggle]").forEach((head) => {
+        const toggle = (event) => {
+          if (event.target.closest("[data-remove]")) return;
+          const orderId = head.dataset.accordionToggle;
+          if (expandedOrders.has(orderId)) {
+            expandedOrders.delete(orderId);
+          } else {
+            expandedOrders.add(orderId);
+          }
+          renderRight();
+        };
+        head.addEventListener("click", toggle);
+        head.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            toggle(event);
+          }
         });
       });
-    });
-  });
 
-  const sortMode = allProductsSort.value;
-  rows.sort((a, b) => {
-    if (sortMode === "order-asc") return a.orderId.localeCompare(b.orderId);
-    if (sortMode === "order-desc") return b.orderId.localeCompare(a.orderId);
-    if (sortMode === "product-asc") return a.name.localeCompare(b.name);
-    if (sortMode === "rack-asc") return a.rack.localeCompare(b.rack);
-    if (sortMode === "bin-asc") return a.bin.localeCompare(b.bin);
-    return 0;
-  });
+      rightContent.querySelectorAll("[data-carrier-select]").forEach((sel) => {
+        sel.onchange = () => {
+          const key = sel.dataset.carrierSelect;
+          const current = shipmentConfig.get(key) || {};
+          shipmentConfig.set(key, { ...current, carrier: sel.value });
+          renderRight();
+        };
+      });
 
-  allProductsSubtitle.textContent = `${rows.length} product${rows.length === 1 ? "" : "s"} across ${list.length} selected order${list.length === 1 ? "" : "s"}`;
-  allProductsCountPill.textContent = `${rows.length} items`;
+      rightContent.querySelectorAll("[data-warehouse-select]").forEach((sel) => {
+        sel.onchange = () => {
+          const key = sel.dataset.warehouseSelect;
+          const current = shipmentConfig.get(key) || {};
+          shipmentConfig.set(key, { ...current, warehouse: sel.value });
+        };
+      });
 
-  if (!rows.length) {
-    allProductsBody.innerHTML = `<div class="drawer-empty"><strong>No products selected</strong><p>Select one or more orders first.</p></div>`;
-    return;
-  }
+      rightContent.querySelectorAll("[data-pick]").forEach((btn) => {
+        btn.onclick = () => {
+          const key = btn.dataset.pick;
+          if (pickedProducts.has(key)) {
+            pickedProducts.delete(key);
+          } else {
+            pickedProducts.add(key);
+            toast("Product marked as picked.");
+          }
+          renderRight();
+        };
+      });
 
-  allProductsBody.innerHTML = `
+      document.getElementById("clearSelectionBtn").onclick = () => {
+        selected.clear();
+        pickedProducts.clear();
+        expandedOrders.clear();
+        renderOrders();
+      };
+
+      rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
+        btn.onclick = () => {
+          const orderId = btn.dataset.remove;
+          selected.delete(orderId);
+          expandedOrders.delete(orderId);
+          [...pickedProducts].forEach((k) => {
+            if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
+          });
+          renderOrders();
+        };
+      });
+
+      rightContent.querySelectorAll("[data-print-shipment]").forEach((btn) => {
+        btn.onclick = () => {
+          const [orderId, shipmentLabel] = btn.dataset.printShipment.split("::");
+          toast(`Printing label for ${orderId} (${shipmentLabel}).`);
+        };
+      });
+
+      const printOrdersLabelBtn = document.getElementById("printOrdersLabelBtn");
+      if (printOrdersLabelBtn) {
+        printOrdersLabelBtn.onclick = () => {
+          toast(
+            `Printing labels for ${list.length} order${list.length === 1 ? "" : "s"
+            } (${totalShipmentsCount} shipment${totalShipmentsCount === 1 ? "" : "s"
+            }).`
+          );
+        };
+      }
+    }
+
+function openAllProductsModal() {
+      renderAllProductsModal();
+      allProductsBackdrop.hidden = false;
+      allProductsModal.hidden = false;
+    }
+
+function closeAllProductsModal() {
+      allProductsBackdrop.hidden = true;
+      allProductsModal.hidden = true;
+    }
+
+function renderAllProductsModal() {
+      const list = selectedOrders();
+      const rows = [];
+
+      list.forEach((o) => {
+        const shipments = getOrderShipments(o);
+        shipments.forEach((s) => {
+          s.items.forEach((p) => {
+            const loc = SKU_LOCATIONS[p.sku] || { rack: "A-01", bin: "B-01" };
+            const pickKey = `${o.id}::${s.id}::${p.sku}`;
+            rows.push({
+              pickKey,
+              orderId: o.id,
+              recipient: o.recipient,
+              shipmentLabel: shipments.length > 1 ? s.label : "",
+              name: p.name,
+              sku: p.sku,
+              rack: loc.rack,
+              bin: loc.bin,
+              qty: p.qty,
+              isPicked: pickedProducts.has(pickKey)
+            });
+          });
+        });
+      });
+
+      const sortMode = allProductsSort.value;
+      rows.sort((a, b) => {
+        if (sortMode === "order-asc") return a.orderId.localeCompare(b.orderId);
+        if (sortMode === "order-desc") return b.orderId.localeCompare(a.orderId);
+        if (sortMode === "product-asc") return a.name.localeCompare(b.name);
+        if (sortMode === "rack-asc") return a.rack.localeCompare(b.rack);
+        if (sortMode === "bin-asc") return a.bin.localeCompare(b.bin);
+        return 0;
+      });
+
+      allProductsSubtitle.textContent = `${rows.length} product${rows.length === 1 ? "" : "s"} across ${list.length} selected order${list.length === 1 ? "" : "s"}`;
+      allProductsCountPill.textContent = `${rows.length} items`;
+
+      if (!rows.length) {
+        allProductsBody.innerHTML = `<div class="drawer-empty"><strong>No products selected</strong><p>Select one or more orders first.</p></div>`;
+        return;
+      }
+
+      allProductsBody.innerHTML = `
     <table class="modal-products-table">
       <thead>
         <tr>
@@ -1269,42 +1271,42 @@ function renderAllProductsModal() {
     </table>
   `;
 
-  allProductsBody.querySelectorAll("[data-modal-pick]").forEach((btn) => {
-    btn.onclick = () => {
-      const key = btn.dataset.modalPick;
-      if (pickedProducts.has(key)) {
-        pickedProducts.delete(key);
-      } else {
-        pickedProducts.add(key);
-        toast("Product marked as picked.");
-      }
-      renderAllProductsModal();
-      renderRight();
-    };
-  });
-}
+      allProductsBody.querySelectorAll("[data-modal-pick]").forEach((btn) => {
+        btn.onclick = () => {
+          const key = btn.dataset.modalPick;
+          if (pickedProducts.has(key)) {
+            pickedProducts.delete(key);
+          } else {
+            pickedProducts.add(key);
+            toast("Product marked as picked.");
+          }
+          renderAllProductsModal();
+          renderRight();
+        };
+      });
+    }
 
 function showPicking() {
-  const list = selectedOrders();
-  if (!list.length) {
-    pickingMode = false;
-    renderRight();
-    return;
-  }
+      const list = selectedOrders();
+      if (!list.length) {
+        pickingMode = false;
+        renderRight();
+        return;
+      }
 
-  const skuMap = new Map();
-  list.forEach((o) =>
-    o.items.forEach((p) => {
-      const existing = skuMap.get(p.sku) || { name: p.name, qty: 0 };
-      existing.qty += p.qty;
-      skuMap.set(p.sku, existing);
-    })
-  );
+      const skuMap = new Map();
+      list.forEach((o) =>
+        o.items.forEach((p) => {
+          const existing = skuMap.get(p.sku) || { name: p.name, qty: 0 };
+          existing.qty += p.qty;
+          skuMap.set(p.sku, existing);
+        })
+      );
 
-  rightTitle.textContent = "Batch Picking";
-  rightSubtitle.textContent = `${list.length} orders · ${totalUnits(list)} units`;
+      rightTitle.textContent = "Batch Picking";
+      rightSubtitle.textContent = `${list.length} orders · ${totalUnits(list)} units`;
 
-  rightContent.innerHTML = `
+      rightContent.innerHTML = `
     <div class="detail-box">
       <div class="detail-head">
         <div>
@@ -1344,110 +1346,119 @@ function showPicking() {
     </div>
   `;
 
-  const barcodeInput = document.getElementById("barcodeInput");
-  const validateBtn = document.getElementById("validateScanBtn");
+      const barcodeInput = document.getElementById("barcodeInput");
+      const validateBtn = document.getElementById("validateScanBtn");
 
-  validateBtn.onclick = () => {
-    const val = barcodeInput.value.trim();
-    if (!val) {
-      toast("Scan or enter a barcode first.");
-      return;
+      validateBtn.onclick = () => {
+        const val = barcodeInput.value.trim();
+        if (!val) {
+          toast("Scan or enter a barcode first.");
+          return;
+        }
+        const match = [...skuMap.keys()].find((s) => s.toLowerCase() === val.toLowerCase());
+        toast(
+          match
+            ? `SKU ${match} validated. Confirm the picked quantity.`
+            : "Barcode not matched. Check the product and try again."
+        );
+        barcodeInput.value = "";
+      };
+
+      barcodeInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") validateBtn.click();
+      });
+
+      document.getElementById("backToBatchBtn").onclick = () => {
+        pickingMode = false;
+        renderRight();
+      };
+
+      document.getElementById("finishPickBtn").onclick = () => {
+        toast("Demo only: picking completion requires scan and quantity confirmation.");
+      };
     }
-    const match = [...skuMap.keys()].find((s) => s.toLowerCase() === val.toLowerCase());
-    toast(
-      match
-        ? `SKU ${match} validated. Confirm the picked quantity.`
-        : "Barcode not matched. Check the product and try again."
-    );
-    barcodeInput.value = "";
-  };
-
-  barcodeInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") validateBtn.click();
-  });
-
-  document.getElementById("backToBatchBtn").onclick = () => {
-    pickingMode = false;
-    renderRight();
-  };
-
-  document.getElementById("finishPickBtn").onclick = () => {
-    toast("Demo only: picking completion requires scan and quantity confirmation.");
-  };
-}
 
 function syncSelectStyle(selectEl) {
-  selectEl.classList.toggle("has-value", Boolean(selectEl.value));
-}
+      selectEl.classList.toggle("has-value", Boolean(selectEl.value));
+    }
 
 searchInput.addEventListener("input", (event) => {
-  state.search = event.target.value;
-  state.page = 1;
-  renderOrders();
-});
+      state.search = event.target.value;
+      state.page = 1;
+      renderOrders();
+    });
 
-[
-  [stageFilter, "stage"],
-  [channelFilter, "channel"],
-  [warehouseFilter, "warehouse"]
-].forEach(([el, key]) => {
-  el.addEventListener("change", (event) => {
-    state[key] = event.target.value;
+  [
+    [stageFilter, "stage"],
+    [channelFilter, "channel"],
+    [warehouseFilter, "warehouse"]
+  ].forEach(([el, key]) => {
+    el.addEventListener("change", (event) => {
+      state[key] = event.target.value;
+      state.page = 1;
+      syncSelectStyle(el);
+      renderOrders();
+    });
+  });
+
+  dateSortFilter.addEventListener("change", (event) => {
+    state.dateSort = event.target.value;
     state.page = 1;
-    syncSelectStyle(el);
+    syncSelectStyle(dateSortFilter);
     renderOrders();
   });
-});
 
-clearAllBtn.addEventListener("click", () => {
-  state.search = "";
-  state.stage = "";
-  state.channel = "";
-  state.warehouse = "";
-  state.assignees = new Set(["Me"]);
-  state.page = 1;
+  clearAllBtn.addEventListener("click", () => {
+    state.search = "";
+    state.stage = "";
+    state.channel = "";
+    state.warehouse = "";
+    state.assignees = new Set(["Me"]);
+    state.dateSort = "desc";
+    state.page = 1;
 
-  searchInput.value = "";
-  stageFilter.value = "";
-  channelFilter.value = "";
-  warehouseFilter.value = "";
-  [stageFilter, channelFilter, warehouseFilter].forEach(syncSelectStyle);
-  renderAssigneeFilter();
+    searchInput.value = "";
+    stageFilter.value = "";
+    channelFilter.value = "";
+    warehouseFilter.value = "";
+    dateSortFilter.value = "desc";
+    [stageFilter, channelFilter, warehouseFilter, dateSortFilter].forEach(syncSelectStyle);
+    renderAssigneeFilter();
 
-  renderOrders();
-});
-
-selectAllBtn.addEventListener("click", () => {
-  const selectableFiltered = getFilteredOrders().filter(
-    (o) => getOrderAssignee(o.id) === "Me"
-  );
-  const allSelected =
-    selectableFiltered.length > 0 &&
-    selectableFiltered.every((o) => selected.has(o.id));
-  selectableFiltered.forEach((o) => {
-    if (allSelected) {
-      selected.delete(o.id);
-    } else {
-      selected.add(o.id);
-    }
+    renderOrders();
   });
-  pickingMode = false;
-  renderOrders();
-});
 
-function renderAssigneeFilter() {
-  const count = state.assignees.size;
-  if (count === 0) {
-    assigneeFilterLabel.textContent = "Assignee";
-  } else if (count === 1) {
-    assigneeFilterLabel.textContent = [...state.assignees][0];
-  } else {
-    assigneeFilterLabel.textContent = `Assignee (${count})`;
-  }
-  assigneeFilterBtn.classList.toggle("has-value", count > 0);
+  selectAllBtn.addEventListener("click", () => {
+    const selectableFiltered = getFilteredOrders().filter(
+      (o) => getOrderAssignee(o.id) === "Me"
+    );
+    const allSelected =
+      selectableFiltered.length > 0 &&
+      selectableFiltered.every((o) => selected.has(o.id));
+    selectableFiltered.forEach((o) => {
+      if (allSelected) {
+        selected.delete(o.id);
+      } else {
+        selected.add(o.id);
+      }
+    });
+    pickingMode = false;
+    renderOrders();
+  });
 
-  assigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
-    (name) => `
+  function renderAssigneeFilter() {
+    const count = state.assignees.size;
+    if (count === 0) {
+      assigneeFilterLabel.textContent = "Assignee";
+    } else if (count === 1) {
+      assigneeFilterLabel.textContent = [...state.assignees][0];
+    } else {
+      assigneeFilterLabel.textContent = `Assignee (${count})`;
+    }
+    assigneeFilterBtn.classList.toggle("has-value", count > 0);
+
+    assigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
+      (name) => `
       <label class="multi-select-option">
         <input
           type="checkbox"
@@ -1458,245 +1469,247 @@ function renderAssigneeFilter() {
         <span>${escapeHtml(name)}</span>
       </label>
     `
-  ).join("");
+    ).join("");
 
-  assigneeCheckboxes.querySelectorAll("[data-assignee-filter]").forEach((cb) => {
-    cb.addEventListener("change", () => {
-      if (cb.checked) {
-        state.assignees.add(cb.dataset.assigneeFilter);
-      } else {
-        state.assignees.delete(cb.dataset.assigneeFilter);
-      }
-      state.page = 1;
-      renderAssigneeFilter();
-      renderOrders();
+    assigneeCheckboxes.querySelectorAll("[data-assignee-filter]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (cb.checked) {
+          state.assignees.add(cb.dataset.assigneeFilter);
+        } else {
+          state.assignees.delete(cb.dataset.assigneeFilter);
+        }
+        state.page = 1;
+        renderAssigneeFilter();
+        renderOrders();
+      });
     });
+  }
+
+  assigneeFilterBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const isOpen = !assigneeFilterMenu.hidden;
+    assigneeFilterMenu.hidden = isOpen;
+    assigneeFilterBtn.setAttribute("aria-expanded", String(!isOpen));
   });
-}
 
-assigneeFilterBtn.addEventListener("click", (event) => {
-  event.stopPropagation();
-  const isOpen = !assigneeFilterMenu.hidden;
-  assigneeFilterMenu.hidden = isOpen;
-  assigneeFilterBtn.setAttribute("aria-expanded", String(!isOpen));
-});
-
-document.addEventListener("click", (event) => {
-  if (!assigneeFilterWrap.contains(event.target)) {
-    assigneeFilterMenu.hidden = true;
-    assigneeFilterBtn.setAttribute("aria-expanded", "false");
-  }
-});
-
-closeOrderDetailBtn.addEventListener("click", closeOrderDetail);
-orderDetailBackdrop.addEventListener("click", closeOrderDetail);
-detailPrevBtn.addEventListener("click", () => {
-  const navList = getDetailNavList();
-  const idx = navList.findIndex((x) => x.id === activeView);
-  if (idx > 0) {
-    activeView = navList[idx - 1].id;
-    renderOrderDetail();
-  }
-});
-detailNextBtn.addEventListener("click", () => {
-  const navList = getDetailNavList();
-  if (!navList.length) return;
-  const idx = navList.findIndex((x) => x.id === activeView);
-  if (idx === -1) {
-    activeView = navList[0].id;
-    renderOrderDetail();
-  } else if (idx < navList.length - 1) {
-    activeView = navList[idx + 1].id;
-    renderOrderDetail();
-  }
-});
-closeAllProductsBtn.addEventListener("click", closeAllProductsModal);
-closeAllProductsFooterBtn.addEventListener("click", closeAllProductsModal);
-allProductsBackdrop.addEventListener("click", closeAllProductsModal);
-allProductsSort.addEventListener("change", renderAllProductsModal);
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    if (!mobileFilterModal.hidden) {
-      closeMobileFilterModal();
-    } else if (!assignModal.hidden) {
-      closeAssignModal();
-    } else if (!allProductsModal.hidden) {
-      closeAllProductsModal();
-    } else if (!orderDetailOffcanvas.hidden) {
-      closeOrderDetail();
-    } else if (!assigneeFilterMenu.hidden) {
+  document.addEventListener("click", (event) => {
+    if (!assigneeFilterWrap.contains(event.target)) {
       assigneeFilterMenu.hidden = true;
       assigneeFilterBtn.setAttribute("aria-expanded", "false");
     }
-  }
-});
-
-mobileSelectedFab.addEventListener("click", () => {
-  pickingMode = false;
-  document.body.classList.add("show-details");
-  renderRight();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
-
-mobileBackBtn.addEventListener("click", () => {
-  activeView = null;
-  document.body.classList.remove("show-details");
-  renderRight();
-});
-
-pageNumbers.addEventListener("click", (event) => {
-  const btn = event.target.closest("[data-page]");
-  if (!btn) return;
-  state.page = Number(btn.dataset.page);
-  renderOrders();
-});
-
-prevPageBtn.addEventListener("click", () => {
-  if (state.page > 1) {
-    state.page -= 1;
-    renderOrders();
-  }
-});
-
-nextPageBtn.addEventListener("click", () => {
-  const totalPages = Math.max(1, Math.ceil(getFilteredOrders().length / state.perPage));
-  if (state.page < totalPages) {
-    state.page += 1;
-    renderOrders();
-  }
-});
-
-perPageSelect.addEventListener("change", (event) => {
-  state.perPage = Number(event.target.value);
-  state.page = 1;
-  renderOrders();
-});
-
-function openAssignModal(orderId) {
-  assignTargetOrderId = orderId;
-  const current = getOrderAssignee(orderId);
-  assignModalSubtitle.textContent = `Order ${orderId}`;
-  assignSelect.innerHTML = ASSIGNEE_OPTIONS.map(
-    (name) =>
-      `<option value="${escapeHtml(name)}" ${
-        name === current ? "selected" : ""
-      }>${escapeHtml(name)}</option>`
-  ).join("");
-  assignBackdrop.hidden = false;
-  assignModal.hidden = false;
-}
-
-function closeAssignModal() {
-  assignTargetOrderId = null;
-  assignBackdrop.hidden = true;
-  assignModal.hidden = true;
-}
-
-closeAssignModalBtn.addEventListener("click", closeAssignModal);
-cancelAssignBtn.addEventListener("click", closeAssignModal);
-assignBackdrop.addEventListener("click", closeAssignModal);
-saveAssignBtn.addEventListener("click", () => {
-  if (!assignTargetOrderId) return;
-  const nextAssignee = assignSelect.value;
-  orderAssignees.set(assignTargetOrderId, nextAssignee);
-  if (nextAssignee !== "Me") {
-    selected.delete(assignTargetOrderId);
-    expandedOrders.delete(assignTargetOrderId);
-    [...pickedProducts].forEach((k) => {
-      if (k.startsWith(`${assignTargetOrderId}::`)) pickedProducts.delete(k);
-    });
-  }
-  toast(`Order ${assignTargetOrderId} assigned to ${nextAssignee}.`);
-  closeAssignModal();
-  renderOrders();
-  if (activeView) renderOrderDetail();
-});
-
-function getTodayIsoDate() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function initFulfilledDateRange() {
-  const todayIso = getTodayIsoDate();
-  const weekAgo = new Date();
-  weekAgo.setDate(weekAgo.getDate() - 6);
-  const weekAgoIso = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, "0")}-${String(weekAgo.getDate()).padStart(2, "0")}`;
-
-  fulfilledStartDate.max = todayIso;
-  fulfilledEndDate.max = todayIso;
-  fulfilledStartDate.value = weekAgoIso;
-  fulfilledEndDate.value = todayIso;
-}
-
-function updateFulfilledCount() {
-  const key = fulfilledDateFilter.value;
-  const isCustom = key === "custom";
-  fulfilledDateRange.hidden = !isCustom;
-
-  if (!isCustom) {
-    fulfilledCount.textContent = FULFILLED_BY_DATE[key] ?? 15;
-    return;
-  }
-
-  const todayIso = getTodayIsoDate();
-  let start = fulfilledStartDate.value || todayIso;
-  let end = fulfilledEndDate.value || todayIso;
-
-  if (start > todayIso) start = todayIso;
-  if (end > todayIso) end = todayIso;
-  if (start > end) end = start;
-
-  fulfilledStartDate.value = start;
-  fulfilledEndDate.value = end;
-
-  if (start === todayIso && end === todayIso) {
-    fulfilledCount.textContent = 15;
-    return;
-  }
-
-  const diffDays =
-    Math.round((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)) + 1;
-  fulfilledCount.textContent = Math.max(1, diffDays * 14 + 1);
-}
-
-fulfilledDateFilter.addEventListener("change", updateFulfilledCount);
-fulfilledStartDate.addEventListener("change", updateFulfilledCount);
-fulfilledEndDate.addEventListener("change", updateFulfilledCount);
-
-initFulfilledDateRange();
-function updateMobileFilterUI() {
-  const chips = [];
-  if (state.stage) {
-    chips.push({ type: "stage", label: `Stage: ${state.stage}` });
-  }
-  if (state.channel) {
-    chips.push({ type: "channel", label: `Channel: ${state.channel}` });
-  }
-  if (state.warehouse) {
-    chips.push({ type: "warehouse", label: `Warehouse: ${state.warehouse}` });
-  }
-  state.assignees.forEach((name) => {
-    chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
   });
 
-  mobileFilterCount.textContent = chips.length;
-  mobileFilterCount.hidden = chips.length === 0;
+  closeOrderDetailBtn.addEventListener("click", closeOrderDetail);
+  orderDetailBackdrop.addEventListener("click", closeOrderDetail);
+  detailPrevBtn.addEventListener("click", () => {
+    const navList = getDetailNavList();
+    const idx = navList.findIndex((x) => x.id === activeView);
+    if (idx > 0) {
+      activeView = navList[idx - 1].id;
+      renderOrderDetail();
+    }
+  });
+  detailNextBtn.addEventListener("click", () => {
+    const navList = getDetailNavList();
+    if (!navList.length) return;
+    const idx = navList.findIndex((x) => x.id === activeView);
+    if (idx === -1) {
+      activeView = navList[0].id;
+      renderOrderDetail();
+    } else if (idx < navList.length - 1) {
+      activeView = navList[idx + 1].id;
+      renderOrderDetail();
+    }
+  });
+  closeAllProductsBtn.addEventListener("click", closeAllProductsModal);
+  closeAllProductsFooterBtn.addEventListener("click", closeAllProductsModal);
+  allProductsBackdrop.addEventListener("click", closeAllProductsModal);
+  allProductsSort.addEventListener("change", renderAllProductsModal);
 
-  if (!chips.length) {
-    activeFilterChips.hidden = true;
-    activeFilterChips.innerHTML = "";
-    return;
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (!mobileFilterModal.hidden) {
+        closeMobileFilterModal();
+      } else if (!assignModal.hidden) {
+        closeAssignModal();
+      } else if (!allProductsModal.hidden) {
+        closeAllProductsModal();
+      } else if (!orderDetailOffcanvas.hidden) {
+        closeOrderDetail();
+      } else if (!assigneeFilterMenu.hidden) {
+        assigneeFilterMenu.hidden = true;
+        assigneeFilterBtn.setAttribute("aria-expanded", "false");
+      }
+    }
+  });
+
+  mobileSelectedFab.addEventListener("click", () => {
+    pickingMode = false;
+    document.body.classList.add("show-details");
+    renderRight();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  mobileBackBtn.addEventListener("click", () => {
+    activeView = null;
+    document.body.classList.remove("show-details");
+    renderRight();
+  });
+
+  pageNumbers.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-page]");
+    if (!btn) return;
+    state.page = Number(btn.dataset.page);
+    renderOrders();
+  });
+
+  prevPageBtn.addEventListener("click", () => {
+    if (state.page > 1) {
+      state.page -= 1;
+      renderOrders();
+    }
+  });
+
+  nextPageBtn.addEventListener("click", () => {
+    const totalPages = Math.max(1, Math.ceil(getFilteredOrders().length / state.perPage));
+    if (state.page < totalPages) {
+      state.page += 1;
+      renderOrders();
+    }
+  });
+
+  perPageSelect.addEventListener("change", (event) => {
+    state.perPage = Number(event.target.value);
+    state.page = 1;
+    renderOrders();
+  });
+
+  function openAssignModal(orderId) {
+    assignTargetOrderId = orderId;
+    const current = getOrderAssignee(orderId);
+    assignModalSubtitle.textContent = `Order ${orderId}`;
+    assignSelect.innerHTML = ASSIGNEE_OPTIONS.map(
+      (name) =>
+        `<option value="${escapeHtml(name)}" ${name === current ? "selected" : ""
+        }>${escapeHtml(name)}</option>`
+    ).join("");
+    assignBackdrop.hidden = false;
+    assignModal.hidden = false;
   }
 
-  activeFilterChips.hidden = false;
-  activeFilterChips.innerHTML = chips
-    .map(
-      (c) => `
+  function closeAssignModal() {
+    assignTargetOrderId = null;
+    assignBackdrop.hidden = true;
+    assignModal.hidden = true;
+  }
+
+  closeAssignModalBtn.addEventListener("click", closeAssignModal);
+  cancelAssignBtn.addEventListener("click", closeAssignModal);
+  assignBackdrop.addEventListener("click", closeAssignModal);
+  saveAssignBtn.addEventListener("click", () => {
+    if (!assignTargetOrderId) return;
+    const nextAssignee = assignSelect.value;
+    orderAssignees.set(assignTargetOrderId, nextAssignee);
+    if (nextAssignee !== "Me") {
+      selected.delete(assignTargetOrderId);
+      expandedOrders.delete(assignTargetOrderId);
+      [...pickedProducts].forEach((k) => {
+        if (k.startsWith(`${assignTargetOrderId}::`)) pickedProducts.delete(k);
+      });
+    }
+    toast(`Order ${assignTargetOrderId} assigned to ${nextAssignee}.`);
+    closeAssignModal();
+    renderOrders();
+    if (activeView) renderOrderDetail();
+  });
+
+  function getTodayIsoDate() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function initFulfilledDateRange() {
+    const todayIso = getTodayIsoDate();
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 6);
+    const weekAgoIso = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, "0")}-${String(weekAgo.getDate()).padStart(2, "0")}`;
+
+    fulfilledStartDate.max = todayIso;
+    fulfilledEndDate.max = todayIso;
+    fulfilledStartDate.value = weekAgoIso;
+    fulfilledEndDate.value = todayIso;
+  }
+
+  function updateFulfilledCount() {
+    const key = fulfilledDateFilter.value;
+    const isCustom = key === "custom";
+    fulfilledDateRange.hidden = !isCustom;
+
+    if (!isCustom) {
+      fulfilledCount.textContent = FULFILLED_BY_DATE[key] ?? 15;
+      return;
+    }
+
+    const todayIso = getTodayIsoDate();
+    let start = fulfilledStartDate.value || todayIso;
+    let end = fulfilledEndDate.value || todayIso;
+
+    if (start > todayIso) start = todayIso;
+    if (end > todayIso) end = todayIso;
+    if (start > end) end = start;
+
+    fulfilledStartDate.value = start;
+    fulfilledEndDate.value = end;
+
+    if (start === todayIso && end === todayIso) {
+      fulfilledCount.textContent = 15;
+      return;
+    }
+
+    const diffDays =
+      Math.round((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)) + 1;
+    fulfilledCount.textContent = Math.max(1, diffDays * 14 + 1);
+  }
+
+  fulfilledDateFilter.addEventListener("change", updateFulfilledCount);
+  fulfilledStartDate.addEventListener("change", updateFulfilledCount);
+  fulfilledEndDate.addEventListener("change", updateFulfilledCount);
+
+  initFulfilledDateRange();
+  function updateMobileFilterUI() {
+    const chips = [];
+    if (state.stage) {
+      chips.push({ type: "stage", label: `Stage: ${state.stage}` });
+    }
+    if (state.channel) {
+      chips.push({ type: "channel", label: `Channel: ${state.channel}` });
+    }
+    if (state.warehouse) {
+      chips.push({ type: "warehouse", label: `Warehouse: ${state.warehouse}` });
+    }
+    if (state.dateSort === "asc") {
+      chips.push({ type: "dateSort", label: "Date: Oldest first" });
+    }
+    state.assignees.forEach((name) => {
+      chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
+    });
+
+    mobileFilterCount.textContent = chips.length;
+    mobileFilterCount.hidden = chips.length === 0;
+
+    if (!chips.length) {
+      activeFilterChips.hidden = true;
+      activeFilterChips.innerHTML = "";
+      return;
+    }
+
+    activeFilterChips.hidden = false;
+    activeFilterChips.innerHTML = chips
+      .map(
+        (c) => `
         <button
           type="button"
           class="filter-chip"
@@ -1708,41 +1721,46 @@ function updateMobileFilterUI() {
           <span aria-hidden="true">&times;</span>
         </button>
       `
-    )
-    .join("");
+      )
+      .join("");
 
-  activeFilterChips.querySelectorAll(".filter-chip").forEach((chip) => {
-    chip.onclick = () => {
-      const type = chip.dataset.chipType;
-      const val = chip.dataset.chipValue;
-      if (type === "stage") {
-        state.stage = "";
-        stageFilter.value = "";
-        syncSelectStyle(stageFilter);
-      } else if (type === "channel") {
-        state.channel = "";
-        channelFilter.value = "";
-        syncSelectStyle(channelFilter);
-      } else if (type === "warehouse") {
-        state.warehouse = "";
-        warehouseFilter.value = "";
-        syncSelectStyle(warehouseFilter);
-      } else if (type === "assignee") {
-        state.assignees.delete(val);
-        renderAssigneeFilter();
-      }
-      state.page = 1;
-      renderOrders();
-    };
-  });
-}
+    activeFilterChips.querySelectorAll(".filter-chip").forEach((chip) => {
+      chip.onclick = () => {
+        const type = chip.dataset.chipType;
+        const val = chip.dataset.chipValue;
+        if (type === "stage") {
+          state.stage = "";
+          stageFilter.value = "";
+          syncSelectStyle(stageFilter);
+        } else if (type === "channel") {
+          state.channel = "";
+          channelFilter.value = "";
+          syncSelectStyle(channelFilter);
+        } else if (type === "warehouse") {
+          state.warehouse = "";
+          warehouseFilter.value = "";
+          syncSelectStyle(warehouseFilter);
+        } else if (type === "dateSort") {
+          state.dateSort = "desc";
+          dateSortFilter.value = "desc";
+          syncSelectStyle(dateSortFilter);
+        } else if (type === "assignee") {
+          state.assignees.delete(val);
+          renderAssigneeFilter();
+        }
+        state.page = 1;
+        renderOrders();
+      };
+    });
+  }
 
-function openMobileFilterModal() {
-  mobileStageFilter.value = state.stage;
-  mobileChannelFilter.value = state.channel;
-  mobileWarehouseFilter.value = state.warehouse;
-  mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
-    (name) => `
+  function openMobileFilterModal() {
+    mobileStageFilter.value = state.stage;
+    mobileChannelFilter.value = state.channel;
+    mobileWarehouseFilter.value = state.warehouse;
+    mobileDateSortFilter.value = state.dateSort;
+    mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
+      (name) => `
       <label class="multi-select-option">
         <input
           type="checkbox"
@@ -1753,53 +1771,56 @@ function openMobileFilterModal() {
         <span>${escapeHtml(name)}</span>
       </label>
     `
-  ).join("");
-  mobileFilterBackdrop.hidden = false;
-  mobileFilterModal.hidden = false;
-}
+    ).join("");
+    mobileFilterBackdrop.hidden = false;
+    mobileFilterModal.hidden = false;
+  }
 
-function closeMobileFilterModal() {
-  mobileFilterBackdrop.hidden = true;
-  mobileFilterModal.hidden = true;
-}
+  function closeMobileFilterModal() {
+    mobileFilterBackdrop.hidden = true;
+    mobileFilterModal.hidden = true;
+  }
 
-mobileFiltersBtn.addEventListener("click", openMobileFilterModal);
-closeMobileFilterBtn.addEventListener("click", closeMobileFilterModal);
-mobileFilterBackdrop.addEventListener("click", closeMobileFilterModal);
+  mobileFiltersBtn.addEventListener("click", openMobileFilterModal);
+  closeMobileFilterBtn.addEventListener("click", closeMobileFilterModal);
+  mobileFilterBackdrop.addEventListener("click", closeMobileFilterModal);
 
-mobileFilterClearBtn.addEventListener("click", () => {
-  mobileStageFilter.value = "";
-  mobileChannelFilter.value = "";
-  mobileWarehouseFilter.value = "";
-  mobileAssigneeCheckboxes
-    .querySelectorAll("[data-mobile-assignee]")
-    .forEach((cb) => {
-      cb.checked = cb.value === "Me";
-    });
-});
+  mobileFilterClearBtn.addEventListener("click", () => {
+    mobileStageFilter.value = "";
+    mobileChannelFilter.value = "";
+    mobileWarehouseFilter.value = "";
+    mobileDateSortFilter.value = "desc";
+    mobileAssigneeCheckboxes
+      .querySelectorAll("[data-mobile-assignee]")
+      .forEach((cb) => {
+        cb.checked = cb.value === "Me";
+      });
+  });
 
-mobileFilterApplyBtn.addEventListener("click", () => {
-  state.stage = mobileStageFilter.value;
-  state.channel = mobileChannelFilter.value;
-  state.warehouse = mobileWarehouseFilter.value;
-  state.assignees.clear();
-  mobileAssigneeCheckboxes
-    .querySelectorAll("[data-mobile-assignee]:checked")
-    .forEach((cb) => {
-      state.assignees.add(cb.value);
-    });
-  state.page = 1;
+  mobileFilterApplyBtn.addEventListener("click", () => {
+    state.stage = mobileStageFilter.value;
+    state.channel = mobileChannelFilter.value;
+    state.warehouse = mobileWarehouseFilter.value;
+    state.dateSort = mobileDateSortFilter.value;
+    state.assignees.clear();
+    mobileAssigneeCheckboxes
+      .querySelectorAll("[data-mobile-assignee]:checked")
+      .forEach((cb) => {
+        state.assignees.add(cb.value);
+      });
+    state.page = 1;
 
-  stageFilter.value = state.stage;
-  channelFilter.value = state.channel;
-  warehouseFilter.value = state.warehouse;
-  [stageFilter, channelFilter, warehouseFilter].forEach(syncSelectStyle);
+    stageFilter.value = state.stage;
+    channelFilter.value = state.channel;
+    warehouseFilter.value = state.warehouse;
+    dateSortFilter.value = state.dateSort;
+    [stageFilter, channelFilter, warehouseFilter, dateSortFilter].forEach(syncSelectStyle);
+    renderAssigneeFilter();
+
+    closeMobileFilterModal();
+    renderOrders();
+  });
+
+  updateFulfilledCount();
   renderAssigneeFilter();
-
-  closeMobileFilterModal();
   renderOrders();
-});
-
-updateFulfilledCount();
-renderAssigneeFilter();
-renderOrders();
