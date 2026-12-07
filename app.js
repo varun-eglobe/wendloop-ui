@@ -272,6 +272,38 @@ const SKU_LOCATIONS = {
   "FTV-4KM": { rack: "A-06", bin: "B-19" }
 };
 
+const SKU_PRICES = {
+  "ED-5G-01": 49.99,
+  "USBC-2P": 12.99,
+  "KPW-16B": 149.99,
+  "HF-32B": 39.95,
+  "SN-XM5B": 349.00,
+  "FTV-4KM": 59.99
+};
+
+function getOrderDetailsMeta(order) {
+  const slug = order.recipient.toLowerCase().replace(/[^a-z]+/g, ".");
+  const isUK = order.destination.endsWith(", UK");
+  const isAE = order.destination.endsWith(", AE");
+  const country = isUK ? "United Kingdom" : isAE ? "United Arab Emirates" : "United States";
+  const postal = isUK ? "SW1A 1AA" : isAE ? "00000" : "62704";
+
+  return {
+    soldTo: {
+      name: order.recipient,
+      phone: "+1 987 456 321",
+      email: `${slug}@mailclient.com`
+    },
+    shippingAddress: {
+      line1: "1245 Elmwood Avenue",
+      line2: "Apt 302",
+      cityStateZip: `${order.destination} ${postal}`,
+      country,
+      phone: "(217) 555-0198"
+    }
+  };
+}
+
 function renderItemMeta(sku) {
   const loc = SKU_LOCATIONS[sku] || { rack: "A-01", bin: "B-01" };
   return `
@@ -391,6 +423,9 @@ const orderDetailTitle = document.getElementById("orderDetailTitle");
 const orderDetailSubtitle = document.getElementById("orderDetailSubtitle");
 const orderDetailBody = document.getElementById("orderDetailBody");
 const closeOrderDetailBtn = document.getElementById("closeOrderDetailBtn");
+const detailNavPos = document.getElementById("detailNavPos");
+const detailPrevBtn = document.getElementById("detailPrevBtn");
+const detailNextBtn = document.getElementById("detailNextBtn");
 const allProductsBackdrop = document.getElementById("allProductsBackdrop");
 const allProductsModal = document.getElementById("allProductsModal");
 const allProductsSubtitle = document.getElementById("allProductsSubtitle");
@@ -661,6 +696,10 @@ function closeOrderDetail() {
   orderDetailOffcanvas.hidden = true;
 }
 
+function getDetailNavList() {
+  return selected.size > 0 ? selectedOrders() : getFilteredOrders();
+}
+
 function renderOrderDetail() {
   if (!activeView) return;
   const o = ORDERS.find((x) => x.id === activeView);
@@ -669,12 +708,36 @@ function renderOrderDetail() {
     return;
   }
 
+  const navList = getDetailNavList();
+  const navIdx = navList.findIndex((x) => x.id === o.id);
+  const scopeLabel = selected.size > 0 ? "Selected" : "Filtered";
+  if (navList.length === 0) {
+    detailNavPos.textContent = "0 orders";
+    detailPrevBtn.disabled = true;
+    detailNextBtn.disabled = true;
+  } else if (navIdx === -1) {
+    detailNavPos.textContent = `${scopeLabel} (${navList.length})`;
+    detailPrevBtn.disabled = true;
+    detailNextBtn.disabled = false;
+  } else {
+    detailNavPos.textContent = `${scopeLabel}: ${navIdx + 1} of ${navList.length}`;
+    detailPrevBtn.disabled = navIdx <= 0;
+    detailNextBtn.disabled = navIdx >= navList.length - 1;
+  }
+
   const badgeClass = STAGE_CLASS_MAP[o.stage] || "stage-picking";
   const isSelected = selected.has(o.id);
   const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
 
   const assignee = getOrderAssignee(o.id);
   const isAssignedToMe = assignee === "Me";
+  const detailsMeta = getOrderDetailsMeta(o);
+  const subtotal = o.items.reduce(
+    (sum, p) => sum + (SKU_PRICES[p.sku] || 25) * p.qty,
+    0
+  );
+  const tax = +(subtotal * 0.08).toFixed(2);
+  const orderTotal = +(subtotal + tax).toFixed(2);
 
   orderDetailTitle.textContent = `Order ${o.id}`;
   orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
@@ -694,24 +757,61 @@ function renderOrderDetail() {
       <div class="detail-meta" style="margin-top:10px">
         Shipper: <strong>${escapeHtml(o.shipper)}</strong>${o.tracking ? ` · ${escapeHtml(o.tracking)}` : ""} · Ship by ${escapeHtml(o.shipBy)} · Assignee: <strong>${escapeHtml(assignee)}</strong>
       </div>
+
+      <div class="detail-section">
+        <div class="detail-section-title">Sold To</div>
+        <div class="detail-info-line">Name: <strong>${escapeHtml(detailsMeta.soldTo.name)}</strong></div>
+        <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.soldTo.phone)}</div>
+        <div class="detail-info-line">Email: ${escapeHtml(detailsMeta.soldTo.email)}</div>
+      </div>
+
+      <div class="detail-section">
+        <div class="detail-section-title">Shipping Address</div>
+        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line1)}</div>
+        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line2)}</div>
+        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}</div>
+        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.country)}</div>
+        <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.shippingAddress.phone)}</div>
+      </div>
+
       ${renderOrderNotes(o)}
       <div class="detail-products">
         <strong style="font-size:13px">Order items (${totalItemQty})</strong>
         ${o.items
-          .map(
-            (p) => `
+          .map((p) => {
+            const lineTotal = ((SKU_PRICES[p.sku] || 25) * p.qty).toFixed(2);
+            return `
               <div class="product-row">
                 <div>
                   <div class="product-name">${escapeHtml(p.name)}</div>
                   ${renderItemMeta(p.sku)}
                   ${renderItemGiftWrap(p)}
                 </div>
-                <span class="qty-pill">× ${p.qty}</span>
+                <div class="detail-item-right">
+                  <span class="qty-pill">× ${p.qty}</span>
+                  <span class="detail-item-price">$${lineTotal}</span>
+                </div>
               </div>
-            `
-          )
+            `;
+          })
           .join("")}
       </div>
+
+      <div class="detail-totals">
+        <div class="detail-total-row">
+          <span>Subtotal</span>
+          <span>$${subtotal.toFixed(2)}</span>
+        </div>
+        <div class="detail-total-row">
+          <span>Tax</span>
+          <span>$${tax.toFixed(2)}</span>
+        </div>
+        <div class="detail-total-row detail-total-grand">
+          <span>Order Total</span>
+          <span>$${orderTotal.toFixed(2)}</span>
+        </div>
+      </div>
+
       <div class="drawer-actions-row">
         <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
         <button type="button" class="primary-btn" id="toggleFromViewBtn" ${!isAssignedToMe ? "disabled" : ""}>
@@ -759,6 +859,19 @@ function renderRight() {
 
   const units = totalUnits(list);
   const hasCollapsed = list.some((o) => !expandedOrders.has(o.id));
+  const allBatchProductsPicked = list.every((o) =>
+    getOrderShipments(o).every((s) =>
+      s.items.every((p) => pickedProducts.has(`${o.id}::${s.id}::${p.sku}`))
+    )
+  );
+  const allCarriersSelected = list.every((o) =>
+    getOrderShipments(o).every((s) => Boolean(getShipmentSettings(o, s).carrier))
+  );
+  const readyToPrintLabel = allBatchProductsPicked && allCarriersSelected;
+  const totalShipmentsCount = list.reduce(
+    (sum, o) => sum + getOrderShipments(o).length,
+    0
+  );
   rightContent.innerHTML = `
     <div class="batch-summary">
       <div class="summary-top">
@@ -917,6 +1030,19 @@ function renderRight() {
                             })
                             .join("")}
                         </div>
+                        ${
+                          settings.carrier
+                            ? `<div class="shipment-footer">
+                                <button
+                                  type="button"
+                                  class="print-label-sm-btn"
+                                  data-print-shipment="${escapeHtml(o.id)}::${escapeHtml(s.label)}"
+                                >
+                                  Print Label
+                                </button>
+                              </div>`
+                            : ""
+                        }
                       </div>
                     `;
                   })
@@ -927,12 +1053,16 @@ function renderRight() {
         })
         .join("")}
     </div>
-    <div class="drawer-footer">
-      <div class="next-note">
-        <strong>Next step:</strong> Generate a consolidated picklist, scan products and preserve individual order allocations. Each customer order will still be packed and shipped separately.
-      </div>
-      <button type="button" class="primary-btn" id="startPickingBtn">Start Batch Picking</button>
-    </div>
+    ${
+      readyToPrintLabel
+        ? `<div class="drawer-footer">
+            <div class="next-note">
+              <strong>Ready to ship:</strong> All items are picked and shipping carriers are selected for every order.
+            </div>
+            <button type="button" class="primary-btn print-label-btn" id="printOrdersLabelBtn">Print Orders Label</button>
+          </div>`
+        : ""
+    }
   `;
 
   document.getElementById("viewAllProductsBtn").onclick = openAllProductsModal;
@@ -974,6 +1104,7 @@ function renderRight() {
       const key = sel.dataset.carrierSelect;
       const current = shipmentConfig.get(key) || {};
       shipmentConfig.set(key, { ...current, carrier: sel.value });
+      renderRight();
     };
   });
 
@@ -1017,10 +1148,25 @@ function renderRight() {
     };
   });
 
-  document.getElementById("startPickingBtn").onclick = () => {
-    pickingMode = true;
-    showPicking();
-  };
+  rightContent.querySelectorAll("[data-print-shipment]").forEach((btn) => {
+    btn.onclick = () => {
+      const [orderId, shipmentLabel] = btn.dataset.printShipment.split("::");
+      toast(`Printing label for ${orderId} (${shipmentLabel}).`);
+    };
+  });
+
+  const printOrdersLabelBtn = document.getElementById("printOrdersLabelBtn");
+  if (printOrdersLabelBtn) {
+    printOrdersLabelBtn.onclick = () => {
+      toast(
+        `Printing labels for ${list.length} order${
+          list.length === 1 ? "" : "s"
+        } (${totalShipmentsCount} shipment${
+          totalShipmentsCount === 1 ? "" : "s"
+        }).`
+      );
+    };
+  }
 }
 
 function openAllProductsModal() {
@@ -1344,6 +1490,26 @@ document.addEventListener("click", (event) => {
 
 closeOrderDetailBtn.addEventListener("click", closeOrderDetail);
 orderDetailBackdrop.addEventListener("click", closeOrderDetail);
+detailPrevBtn.addEventListener("click", () => {
+  const navList = getDetailNavList();
+  const idx = navList.findIndex((x) => x.id === activeView);
+  if (idx > 0) {
+    activeView = navList[idx - 1].id;
+    renderOrderDetail();
+  }
+});
+detailNextBtn.addEventListener("click", () => {
+  const navList = getDetailNavList();
+  if (!navList.length) return;
+  const idx = navList.findIndex((x) => x.id === activeView);
+  if (idx === -1) {
+    activeView = navList[0].id;
+    renderOrderDetail();
+  } else if (idx < navList.length - 1) {
+    activeView = navList[idx + 1].id;
+    renderOrderDetail();
+  }
+});
 closeAllProductsBtn.addEventListener("click", closeAllProductsModal);
 closeAllProductsFooterBtn.addEventListener("click", closeAllProductsModal);
 allProductsBackdrop.addEventListener("click", closeAllProductsModal);

@@ -1107,6 +1107,11 @@ select {
 
   .workspace-split {
     grid-template-columns: 1fr;
+    padding-bottom: 84px;
+  }
+
+  body.show-details .workspace-split {
+    padding-bottom: 24px;
   }
 
   .right-panel {
@@ -1170,49 +1175,62 @@ select {
 }
 
 .batch-summary {
-  margin: 14px 20px 8px;
-  padding: 12px 14px;
+  margin: 12px 20px 6px;
+  padding: 8px 14px;
   background-color: var(--bg-white);
   border: 1px solid var(--border-table);
-  border-radius: 10px;
-}
-
-.summary-top {
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.summary-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
   color: var(--text-primary);
 }
 
 .summary-top .stage-badge {
-  height: 22px;
+  height: 20px;
   font-size: 11px;
   line-height: 16px;
 }
 
 .summary-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 0;
 }
 
 .summary-stats>div {
   display: inline-flex;
   align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 10px;
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-header);
-  border-radius: 8px;
+  gap: 4px;
+  padding: 0 12px;
+}
+
+.summary-stats>div:first-child {
+  padding-left: 0;
+}
+
+.summary-stats>div:last-child {
+  padding-right: 0;
+}
+
+.summary-stats>div+div {
+  border-left: 1px solid var(--border-table);
 }
 
 .stat-number {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
   color: var(--text-primary);
 }
 
@@ -1604,6 +1622,39 @@ select {
   background-color: #2368b8;
 }
 
+.print-label-btn {
+  background-color: var(--brand-blue);
+}
+
+.print-label-btn:hover {
+  background-color: #2368b8;
+}
+
+.shipment-footer {
+  padding: 8px 14px 12px;
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-table);
+  background-color: var(--bg-white);
+}
+
+.print-label-sm-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--brand-blue);
+  color: var(--bg-white);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.print-label-sm-btn:hover {
+  background-color: #2368b8;
+}
+
 .secondary-btn {
   height: 44px;
   padding: 0 16px;
@@ -1659,6 +1710,69 @@ select {
   margin-top: 16px;
   border-top: 1px solid var(--border-table);
   padding-top: 12px;
+}
+
+.detail-section {
+  margin-top: 14px;
+  border-top: 1px solid var(--border-table);
+  padding-top: 12px;
+}
+
+.detail-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.detail-info-line {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.detail-info-line strong {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.detail-item-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.detail-item-price {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.detail-totals {
+  margin-top: 14px;
+  border-top: 1px solid var(--border-table);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.detail-total-grand {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-table);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .scanner-box {
@@ -1819,6 +1933,33 @@ select {
 
 .order-offcanvas .detail-box {
   margin: 0;
+}
+
+.offcanvas-nav-bar {
+  padding: 10px 20px;
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-table);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.offcanvas-nav-pos {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.offcanvas-nav-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.offcanvas-nav-btns .view-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* All Selected Products Modal */
