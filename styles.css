@@ -1022,23 +1022,13 @@ select {
 }
 
 /* Responsive adjustments */
-@media (max-width: 1120px) {
-  .filter-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .search-field {
-    grid-column: 1 / -1;
-  }
-}
-
 .mobile-selected-fab,
 .mobile-filters-btn,
 .active-filter-chips {
   display: none;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1200px) {
   .filter-card {
     padding: 12px;
   }
