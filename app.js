@@ -321,22 +321,54 @@ const state = {
   stage: "",
   channel: "",
   warehouse: "",
+  assignees: new Set(["Me"]),
   page: 1,
   perPage: 10
 };
+
+const ASSIGNEE_OPTIONS = [
+  "Me",
+  "Alex Rivera",
+  "Priya Nair",
+  "Sam Chen",
+  "Jordan Lee"
+];
 
 const selected = new Set();
 const pickedProducts = new Set();
 const shipmentConfig = new Map();
 const expandedOrders = new Set();
+const orderAssignees = new Map();
 let activeView = null;
+let assignTargetOrderId = null;
 let pickingMode = false;
+
+function getOrderAssignee(orderId) {
+  return orderAssignees.get(orderId) || "Me";
+}
 
 const searchInput = document.getElementById("searchInput");
 const stageFilter = document.getElementById("stageFilter");
 const channelFilter = document.getElementById("channelFilter");
 const warehouseFilter = document.getElementById("warehouseFilter");
+const assigneeFilterWrap = document.getElementById("assigneeFilterWrap");
+const assigneeFilterBtn = document.getElementById("assigneeFilterBtn");
+const assigneeFilterLabel = document.getElementById("assigneeFilterLabel");
+const assigneeFilterMenu = document.getElementById("assigneeFilterMenu");
+const assigneeCheckboxes = document.getElementById("assigneeCheckboxes");
 const clearAllBtn = document.getElementById("clearAllBtn");
+const mobileFiltersBtn = document.getElementById("mobileFiltersBtn");
+const mobileFilterCount = document.getElementById("mobileFilterCount");
+const activeFilterChips = document.getElementById("activeFilterChips");
+const mobileFilterBackdrop = document.getElementById("mobileFilterBackdrop");
+const mobileFilterModal = document.getElementById("mobileFilterModal");
+const closeMobileFilterBtn = document.getElementById("closeMobileFilterBtn");
+const mobileStageFilter = document.getElementById("mobileStageFilter");
+const mobileChannelFilter = document.getElementById("mobileChannelFilter");
+const mobileWarehouseFilter = document.getElementById("mobileWarehouseFilter");
+const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
+const mobileFilterClearBtn = document.getElementById("mobileFilterClearBtn");
+const mobileFilterApplyBtn = document.getElementById("mobileFilterApplyBtn");
 const orderList = document.getElementById("orderList");
 const emptyState = document.getElementById("emptyState");
 const pageNumbers = document.getElementById("pageNumbers");
@@ -367,6 +399,25 @@ const allProductsCountPill = document.getElementById("allProductsCountPill");
 const allProductsBody = document.getElementById("allProductsBody");
 const closeAllProductsBtn = document.getElementById("closeAllProductsBtn");
 const closeAllProductsFooterBtn = document.getElementById("closeAllProductsFooterBtn");
+const assignBackdrop = document.getElementById("assignBackdrop");
+const assignModal = document.getElementById("assignModal");
+const assignModalSubtitle = document.getElementById("assignModalSubtitle");
+const assignSelect = document.getElementById("assignSelect");
+const closeAssignModalBtn = document.getElementById("closeAssignModalBtn");
+const cancelAssignBtn = document.getElementById("cancelAssignBtn");
+const saveAssignBtn = document.getElementById("saveAssignBtn");
+const FULFILLED_BY_DATE = {
+  today: 15,
+  yesterday: 22,
+  week: 98,
+  month: 314
+};
+
+const fulfilledCount = document.getElementById("fulfilledCount");
+const fulfilledDateFilter = document.getElementById("fulfilledDateFilter");
+const fulfilledDateRange = document.getElementById("fulfilledDateRange");
+const fulfilledStartDate = document.getElementById("fulfilledStartDate");
+const fulfilledEndDate = document.getElementById("fulfilledEndDate");
 const toastEl = document.getElementById("toast");
 
 function escapeHtml(value) {
@@ -452,6 +503,9 @@ function getFilteredOrders() {
     if (state.stage && order.stage !== state.stage) return false;
     if (state.channel && order.channel !== state.channel) return false;
     if (state.warehouse && order.warehouse !== state.warehouse) return false;
+    if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
+      return false;
+    }
     if (!query) return true;
 
     const searchable = [
@@ -482,8 +536,12 @@ function renderOrders() {
   const pageItems = filtered.slice(startIndex, startIndex + state.perPage);
 
   availableCount.textContent = `${filtered.length} available`;
+  const selectableFiltered = filtered.filter(
+    (o) => getOrderAssignee(o.id) === "Me"
+  );
   const allFilteredSelected =
-    filtered.length > 0 && filtered.every((o) => selected.has(o.id));
+    selectableFiltered.length > 0 &&
+    selectableFiltered.every((o) => selected.has(o.id));
   selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
 
   if (pageItems.length === 0) {
@@ -494,15 +552,19 @@ function renderOrders() {
     orderList.innerHTML = pageItems
       .map((order) => {
         const isSelected = selected.has(order.id);
+        const assignee = getOrderAssignee(order.id);
+        const isAssignedToMe = assignee === "Me";
+        const totalQty = order.items.reduce((sum, p) => sum + p.qty, 0);
 
         return `
-          <article class="order-card ${isSelected ? "is-selected" : ""}">
+          <article class="order-card ${isSelected ? "is-selected" : ""} ${!isAssignedToMe ? "is-locked" : ""}">
             <input
               type="checkbox"
               class="row-checkbox"
               aria-label="Select ${escapeHtml(order.id)}"
               data-select="${escapeHtml(order.id)}"
               ${isSelected ? "checked" : ""}
+              ${!isAssignedToMe ? "disabled" : ""}
             />
             <div class="order-card-main">
               <div class="order-card-id">${escapeHtml(order.id)}</div>
@@ -511,9 +573,13 @@ function renderOrders() {
                 <span>${escapeHtml(order.received)}</span>
                 <span aria-hidden="true">·</span>
                 <span>${escapeHtml(order.channel)}</span>
+                <span aria-hidden="true">·</span>
+                <span>${totalQty} ${totalQty === 1 ? "item" : "items"}</span>
               </div>
+              <div class="order-card-assignee">Assignee: <strong>${escapeHtml(assignee)}</strong></div>
             </div>
             <div class="order-card-actions">
+              <button type="button" class="view-btn" data-assign="${escapeHtml(order.id)}">Assign to</button>
               <button type="button" class="view-btn" data-view="${escapeHtml(order.id)}">View</button>
             </div>
           </article>
@@ -538,7 +604,7 @@ function renderOrders() {
     el.addEventListener("click", () => {
       const card = el.closest(".order-card");
       const checkbox = card && card.querySelector("[data-select]");
-      if (!checkbox) return;
+      if (!checkbox || checkbox.disabled) return;
       if (selected.has(checkbox.dataset.select)) {
         selected.delete(checkbox.dataset.select);
       } else {
@@ -546,6 +612,12 @@ function renderOrders() {
       }
       pickingMode = false;
       renderOrders();
+    });
+  });
+
+  orderList.querySelectorAll("[data-assign]").forEach((el) => {
+    el.addEventListener("click", () => {
+      openAssignModal(el.dataset.assign);
     });
   });
 
@@ -557,6 +629,7 @@ function renderOrders() {
 
   renderPagination(totalPages);
   renderRight();
+  updateMobileFilterUI();
 }
 
 function renderPagination(totalPages) {
@@ -600,6 +673,9 @@ function renderOrderDetail() {
   const isSelected = selected.has(o.id);
   const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
 
+  const assignee = getOrderAssignee(o.id);
+  const isAssignedToMe = assignee === "Me";
+
   orderDetailTitle.textContent = `Order ${o.id}`;
   orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
 
@@ -616,7 +692,7 @@ function renderOrderDetail() {
         <span class="detail-meta">${escapeHtml(o.channel)} · ${escapeHtml(o.warehouse)} (${escapeHtml(o.merchant)})</span>
       </div>
       <div class="detail-meta" style="margin-top:10px">
-        Shipper: <strong>${escapeHtml(o.shipper)}</strong>${o.tracking ? ` · ${escapeHtml(o.tracking)}` : ""} · Ship by ${escapeHtml(o.shipBy)}
+        Shipper: <strong>${escapeHtml(o.shipper)}</strong>${o.tracking ? ` · ${escapeHtml(o.tracking)}` : ""} · Ship by ${escapeHtml(o.shipBy)} · Assignee: <strong>${escapeHtml(assignee)}</strong>
       </div>
       ${renderOrderNotes(o)}
       <div class="detail-products">
@@ -638,8 +714,8 @@ function renderOrderDetail() {
       </div>
       <div class="drawer-actions-row">
         <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
-        <button type="button" class="primary-btn" id="toggleFromViewBtn">
-          ${isSelected ? "Remove from selection" : "+ Add to selection"}
+        <button type="button" class="primary-btn" id="toggleFromViewBtn" ${!isAssignedToMe ? "disabled" : ""}>
+          ${!isAssignedToMe ? `Assigned to ${escapeHtml(assignee)}` : isSelected ? "Remove from selection" : "+ Add to selection"}
         </button>
       </div>
     </div>
@@ -1182,6 +1258,7 @@ clearAllBtn.addEventListener("click", () => {
   state.stage = "";
   state.channel = "";
   state.warehouse = "";
+  state.assignees = new Set(["Me"]);
   state.page = 1;
 
   searchInput.value = "";
@@ -1189,15 +1266,19 @@ clearAllBtn.addEventListener("click", () => {
   channelFilter.value = "";
   warehouseFilter.value = "";
   [stageFilter, channelFilter, warehouseFilter].forEach(syncSelectStyle);
+  renderAssigneeFilter();
 
   renderOrders();
 });
 
 selectAllBtn.addEventListener("click", () => {
-  const filtered = getFilteredOrders();
+  const selectableFiltered = getFilteredOrders().filter(
+    (o) => getOrderAssignee(o.id) === "Me"
+  );
   const allSelected =
-    filtered.length > 0 && filtered.every((o) => selected.has(o.id));
-  filtered.forEach((o) => {
+    selectableFiltered.length > 0 &&
+    selectableFiltered.every((o) => selected.has(o.id));
+  selectableFiltered.forEach((o) => {
     if (allSelected) {
       selected.delete(o.id);
     } else {
@@ -1206,6 +1287,59 @@ selectAllBtn.addEventListener("click", () => {
   });
   pickingMode = false;
   renderOrders();
+});
+
+function renderAssigneeFilter() {
+  const count = state.assignees.size;
+  if (count === 0) {
+    assigneeFilterLabel.textContent = "Assignee";
+  } else if (count === 1) {
+    assigneeFilterLabel.textContent = [...state.assignees][0];
+  } else {
+    assigneeFilterLabel.textContent = `Assignee (${count})`;
+  }
+  assigneeFilterBtn.classList.toggle("has-value", count > 0);
+
+  assigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
+    (name) => `
+      <label class="multi-select-option">
+        <input
+          type="checkbox"
+          value="${escapeHtml(name)}"
+          data-assignee-filter="${escapeHtml(name)}"
+          ${state.assignees.has(name) ? "checked" : ""}
+        />
+        <span>${escapeHtml(name)}</span>
+      </label>
+    `
+  ).join("");
+
+  assigneeCheckboxes.querySelectorAll("[data-assignee-filter]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) {
+        state.assignees.add(cb.dataset.assigneeFilter);
+      } else {
+        state.assignees.delete(cb.dataset.assigneeFilter);
+      }
+      state.page = 1;
+      renderAssigneeFilter();
+      renderOrders();
+    });
+  });
+}
+
+assigneeFilterBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const isOpen = !assigneeFilterMenu.hidden;
+  assigneeFilterMenu.hidden = isOpen;
+  assigneeFilterBtn.setAttribute("aria-expanded", String(!isOpen));
+});
+
+document.addEventListener("click", (event) => {
+  if (!assigneeFilterWrap.contains(event.target)) {
+    assigneeFilterMenu.hidden = true;
+    assigneeFilterBtn.setAttribute("aria-expanded", "false");
+  }
 });
 
 closeOrderDetailBtn.addEventListener("click", closeOrderDetail);
@@ -1217,10 +1351,17 @@ allProductsSort.addEventListener("change", renderAllProductsModal);
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    if (!allProductsModal.hidden) {
+    if (!mobileFilterModal.hidden) {
+      closeMobileFilterModal();
+    } else if (!assignModal.hidden) {
+      closeAssignModal();
+    } else if (!allProductsModal.hidden) {
       closeAllProductsModal();
     } else if (!orderDetailOffcanvas.hidden) {
       closeOrderDetail();
+    } else if (!assigneeFilterMenu.hidden) {
+      assigneeFilterMenu.hidden = true;
+      assigneeFilterBtn.setAttribute("aria-expanded", "false");
     }
   }
 });
@@ -1266,4 +1407,233 @@ perPageSelect.addEventListener("change", (event) => {
   renderOrders();
 });
 
+function openAssignModal(orderId) {
+  assignTargetOrderId = orderId;
+  const current = getOrderAssignee(orderId);
+  assignModalSubtitle.textContent = `Order ${orderId}`;
+  assignSelect.innerHTML = ASSIGNEE_OPTIONS.map(
+    (name) =>
+      `<option value="${escapeHtml(name)}" ${
+        name === current ? "selected" : ""
+      }>${escapeHtml(name)}</option>`
+  ).join("");
+  assignBackdrop.hidden = false;
+  assignModal.hidden = false;
+}
+
+function closeAssignModal() {
+  assignTargetOrderId = null;
+  assignBackdrop.hidden = true;
+  assignModal.hidden = true;
+}
+
+closeAssignModalBtn.addEventListener("click", closeAssignModal);
+cancelAssignBtn.addEventListener("click", closeAssignModal);
+assignBackdrop.addEventListener("click", closeAssignModal);
+saveAssignBtn.addEventListener("click", () => {
+  if (!assignTargetOrderId) return;
+  const nextAssignee = assignSelect.value;
+  orderAssignees.set(assignTargetOrderId, nextAssignee);
+  if (nextAssignee !== "Me") {
+    selected.delete(assignTargetOrderId);
+    expandedOrders.delete(assignTargetOrderId);
+    [...pickedProducts].forEach((k) => {
+      if (k.startsWith(`${assignTargetOrderId}::`)) pickedProducts.delete(k);
+    });
+  }
+  toast(`Order ${assignTargetOrderId} assigned to ${nextAssignee}.`);
+  closeAssignModal();
+  renderOrders();
+  if (activeView) renderOrderDetail();
+});
+
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function initFulfilledDateRange() {
+  const todayIso = getTodayIsoDate();
+  const weekAgo = new Date();
+  weekAgo.setDate(weekAgo.getDate() - 6);
+  const weekAgoIso = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, "0")}-${String(weekAgo.getDate()).padStart(2, "0")}`;
+
+  fulfilledStartDate.max = todayIso;
+  fulfilledEndDate.max = todayIso;
+  fulfilledStartDate.value = weekAgoIso;
+  fulfilledEndDate.value = todayIso;
+}
+
+function updateFulfilledCount() {
+  const key = fulfilledDateFilter.value;
+  const isCustom = key === "custom";
+  fulfilledDateRange.hidden = !isCustom;
+
+  if (!isCustom) {
+    fulfilledCount.textContent = FULFILLED_BY_DATE[key] ?? 15;
+    return;
+  }
+
+  const todayIso = getTodayIsoDate();
+  let start = fulfilledStartDate.value || todayIso;
+  let end = fulfilledEndDate.value || todayIso;
+
+  if (start > todayIso) start = todayIso;
+  if (end > todayIso) end = todayIso;
+  if (start > end) end = start;
+
+  fulfilledStartDate.value = start;
+  fulfilledEndDate.value = end;
+
+  if (start === todayIso && end === todayIso) {
+    fulfilledCount.textContent = 15;
+    return;
+  }
+
+  const diffDays =
+    Math.round((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)) + 1;
+  fulfilledCount.textContent = Math.max(1, diffDays * 14 + 1);
+}
+
+fulfilledDateFilter.addEventListener("change", updateFulfilledCount);
+fulfilledStartDate.addEventListener("change", updateFulfilledCount);
+fulfilledEndDate.addEventListener("change", updateFulfilledCount);
+
+initFulfilledDateRange();
+function updateMobileFilterUI() {
+  const chips = [];
+  if (state.stage) {
+    chips.push({ type: "stage", label: `Stage: ${state.stage}` });
+  }
+  if (state.channel) {
+    chips.push({ type: "channel", label: `Channel: ${state.channel}` });
+  }
+  if (state.warehouse) {
+    chips.push({ type: "warehouse", label: `Warehouse: ${state.warehouse}` });
+  }
+  state.assignees.forEach((name) => {
+    chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
+  });
+
+  mobileFilterCount.textContent = chips.length;
+  mobileFilterCount.hidden = chips.length === 0;
+
+  if (!chips.length) {
+    activeFilterChips.hidden = true;
+    activeFilterChips.innerHTML = "";
+    return;
+  }
+
+  activeFilterChips.hidden = false;
+  activeFilterChips.innerHTML = chips
+    .map(
+      (c) => `
+        <button
+          type="button"
+          class="filter-chip"
+          data-chip-type="${escapeHtml(c.type)}"
+          data-chip-value="${escapeHtml(c.value || "")}"
+          aria-label="Remove ${escapeHtml(c.label)}"
+        >
+          <span>${escapeHtml(c.label)}</span>
+          <span aria-hidden="true">&times;</span>
+        </button>
+      `
+    )
+    .join("");
+
+  activeFilterChips.querySelectorAll(".filter-chip").forEach((chip) => {
+    chip.onclick = () => {
+      const type = chip.dataset.chipType;
+      const val = chip.dataset.chipValue;
+      if (type === "stage") {
+        state.stage = "";
+        stageFilter.value = "";
+        syncSelectStyle(stageFilter);
+      } else if (type === "channel") {
+        state.channel = "";
+        channelFilter.value = "";
+        syncSelectStyle(channelFilter);
+      } else if (type === "warehouse") {
+        state.warehouse = "";
+        warehouseFilter.value = "";
+        syncSelectStyle(warehouseFilter);
+      } else if (type === "assignee") {
+        state.assignees.delete(val);
+        renderAssigneeFilter();
+      }
+      state.page = 1;
+      renderOrders();
+    };
+  });
+}
+
+function openMobileFilterModal() {
+  mobileStageFilter.value = state.stage;
+  mobileChannelFilter.value = state.channel;
+  mobileWarehouseFilter.value = state.warehouse;
+  mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
+    (name) => `
+      <label class="multi-select-option">
+        <input
+          type="checkbox"
+          value="${escapeHtml(name)}"
+          data-mobile-assignee="${escapeHtml(name)}"
+          ${state.assignees.has(name) ? "checked" : ""}
+        />
+        <span>${escapeHtml(name)}</span>
+      </label>
+    `
+  ).join("");
+  mobileFilterBackdrop.hidden = false;
+  mobileFilterModal.hidden = false;
+}
+
+function closeMobileFilterModal() {
+  mobileFilterBackdrop.hidden = true;
+  mobileFilterModal.hidden = true;
+}
+
+mobileFiltersBtn.addEventListener("click", openMobileFilterModal);
+closeMobileFilterBtn.addEventListener("click", closeMobileFilterModal);
+mobileFilterBackdrop.addEventListener("click", closeMobileFilterModal);
+
+mobileFilterClearBtn.addEventListener("click", () => {
+  mobileStageFilter.value = "";
+  mobileChannelFilter.value = "";
+  mobileWarehouseFilter.value = "";
+  mobileAssigneeCheckboxes
+    .querySelectorAll("[data-mobile-assignee]")
+    .forEach((cb) => {
+      cb.checked = cb.value === "Me";
+    });
+});
+
+mobileFilterApplyBtn.addEventListener("click", () => {
+  state.stage = mobileStageFilter.value;
+  state.channel = mobileChannelFilter.value;
+  state.warehouse = mobileWarehouseFilter.value;
+  state.assignees.clear();
+  mobileAssigneeCheckboxes
+    .querySelectorAll("[data-mobile-assignee]:checked")
+    .forEach((cb) => {
+      state.assignees.add(cb.value);
+    });
+  state.page = 1;
+
+  stageFilter.value = state.stage;
+  channelFilter.value = state.channel;
+  warehouseFilter.value = state.warehouse;
+  [stageFilter, channelFilter, warehouseFilter].forEach(syncSelectStyle);
+  renderAssigneeFilter();
+
+  closeMobileFilterModal();
+  renderOrders();
+});
+
+updateFulfilledCount();
+renderAssigneeFilter();
 renderOrders();
