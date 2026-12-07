@@ -372,7 +372,7 @@ const shipmentConfig = new Map();
 const expandedOrders = new Set();
 const orderAssignees = new Map();
 let activeView = null;
-let assignTargetOrderId = null;
+let assignTargetOrderIds = [];
 let pickingMode = false;
 
 function getOrderAssignee(orderId) {
@@ -420,6 +420,7 @@ const nextPageBtn = document.getElementById("nextPageBtn");
 const perPageSelect = document.getElementById("perPageSelect");
 
 const availableCount = document.getElementById("availableCount");
+const bulkAssignBtn = document.getElementById("bulkAssignBtn");
 const selectAllBtn = document.getElementById("selectAllBtn");
 const selectedCount = document.getElementById("selectedCount");
 const rightTitle = document.getElementById("rightTitle");
@@ -597,6 +598,7 @@ function renderOrders() {
         selectableFiltered.length > 0 &&
         selectableFiltered.every((o) => selected.has(o.id));
       selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
+      bulkAssignBtn.disabled = selected.size === 0;
 
       if (pageItems.length === 0) {
         orderList.innerHTML = "";
@@ -1727,10 +1729,18 @@ document.addEventListener("keydown", (event) => {
     renderOrders();
   });
 
-  function openAssignModal(orderId) {
-    assignTargetOrderId = orderId;
-    const current = getOrderAssignee(orderId);
-    assignModalSubtitle.textContent = `Order ${orderId}`;
+  bulkAssignBtn.addEventListener("click", () => {
+    if (selected.size === 0) return;
+    openAssignModal([...selected]);
+  });
+
+  function openAssignModal(target) {
+    assignTargetOrderIds = Array.isArray(target) ? target : [target];
+    const isBulk = assignTargetOrderIds.length > 1;
+    const current = isBulk ? "Me" : getOrderAssignee(assignTargetOrderIds[0]);
+    assignModalSubtitle.textContent = isBulk
+      ? `Assigning ${assignTargetOrderIds.length} selected orders`
+      : `Order ${assignTargetOrderIds[0]}`;
     assignSelect.innerHTML = ASSIGNEE_OPTIONS.map(
       (name) =>
         `<option value="${escapeHtml(name)}" ${name === current ? "selected" : ""
@@ -1741,7 +1751,7 @@ document.addEventListener("keydown", (event) => {
   }
 
   function closeAssignModal() {
-    assignTargetOrderId = null;
+    assignTargetOrderIds = [];
     assignBackdrop.hidden = true;
     assignModal.hidden = true;
   }
@@ -1750,17 +1760,23 @@ document.addEventListener("keydown", (event) => {
   cancelAssignBtn.addEventListener("click", closeAssignModal);
   assignBackdrop.addEventListener("click", closeAssignModal);
   saveAssignBtn.addEventListener("click", () => {
-    if (!assignTargetOrderId) return;
+    if (!assignTargetOrderIds.length) return;
     const nextAssignee = assignSelect.value;
-    orderAssignees.set(assignTargetOrderId, nextAssignee);
-    if (nextAssignee !== "Me") {
-      selected.delete(assignTargetOrderId);
-      expandedOrders.delete(assignTargetOrderId);
-      [...pickedProducts].forEach((k) => {
-        if (k.startsWith(`${assignTargetOrderId}::`)) pickedProducts.delete(k);
-      });
-    }
-    toast(`Order ${assignTargetOrderId} assigned to ${nextAssignee}.`);
+    assignTargetOrderIds.forEach((orderId) => {
+      orderAssignees.set(orderId, nextAssignee);
+      if (nextAssignee !== "Me") {
+        selected.delete(orderId);
+        expandedOrders.delete(orderId);
+        [...pickedProducts].forEach((k) => {
+          if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
+        });
+      }
+    });
+    const msg =
+      assignTargetOrderIds.length === 1
+        ? `Order ${assignTargetOrderIds[0]} assigned to ${nextAssignee}.`
+        : `${assignTargetOrderIds.length} orders assigned to ${nextAssignee}.`;
+    toast(msg);
     closeAssignModal();
     renderOrders();
     if (activeView) renderOrderDetail();

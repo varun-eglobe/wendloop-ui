@@ -653,6 +653,23 @@ select {
   color: var(--text-secondary);
 }
 
+.panel-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bulk-assign-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.bulk-assign-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .right-panel-top {
   display: flex;
   align-items: center;
