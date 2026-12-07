@@ -454,6 +454,23 @@
     </div>
   </div>
 
+  <!-- Print Label Confirmation Modal -->
+  <div id="printConfirmBackdrop" class="modal-backdrop" hidden></div>
+  <div id="printConfirmModal" class="print-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="printConfirmTitle" hidden>
+    <div class="modal-header">
+      <div>
+        <h2 id="printConfirmTitle" class="offcanvas-title">Confirm Print Label</h2>
+        <p id="printConfirmSubtitle" class="offcanvas-subtitle">Review shipments before printing</p>
+      </div>
+      <button type="button" id="closePrintConfirmBtn" class="offcanvas-close-btn" aria-label="Close print confirmation">&times;</button>
+    </div>
+    <div id="printConfirmBody" class="print-confirm-body"></div>
+    <div class="modal-footer assign-modal-footer">
+      <button type="button" id="cancelPrintConfirmBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="confirmPrintBtn" class="primary-btn assign-save-btn">Confirm &amp; Print</button>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

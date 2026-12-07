@@ -2272,6 +2272,113 @@ select {
   }
 }
 
+/* Print Label Confirmation Modal */
+.print-confirm-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 480px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  background-color: var(--bg-white);
+  border: 1px solid var(--border-table);
+  border-radius: 12px;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.18);
+  z-index: 57;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.print-confirm-modal[hidden] {
+  display: none;
+}
+
+.print-confirm-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.print-confirm-note {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--text-secondary);
+}
+
+.print-confirm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.print-confirm-item {
+  padding: 10px 12px;
+  border: 1px solid var(--border-table);
+  border-radius: 8px;
+  background-color: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: opacity 0.15s ease;
+}
+
+.print-confirm-item.is-skipped {
+  opacity: 0.55;
+}
+
+.print-confirm-item-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.print-confirm-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-blue);
+}
+
+.print-confirm-item-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.print-confirm-check-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.print-confirm-check-wrap input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--brand-blue);
+  cursor: pointer;
+  margin: 0;
+}
+
+.primary-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* Toast */
 .toast {
   position: fixed;

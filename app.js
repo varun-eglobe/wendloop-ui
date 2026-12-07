@@ -403,6 +403,15 @@ const mobileDateSortFilter = document.getElementById("mobileDateSortFilter");
 const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
 const mobileFilterClearBtn = document.getElementById("mobileFilterClearBtn");
 const mobileFilterApplyBtn = document.getElementById("mobileFilterApplyBtn");
+const printConfirmBackdrop = document.getElementById("printConfirmBackdrop");
+const printConfirmModal = document.getElementById("printConfirmModal");
+const printConfirmSubtitle = document.getElementById("printConfirmSubtitle");
+const printConfirmBody = document.getElementById("printConfirmBody");
+const closePrintConfirmBtn = document.getElementById("closePrintConfirmBtn");
+const cancelPrintConfirmBtn = document.getElementById("cancelPrintConfirmBtn");
+const confirmPrintBtn = document.getElementById("confirmPrintBtn");
+let pendingPrintMessage = "";
+let pendingPrintEntries = [];
 const orderList = document.getElementById("orderList");
 const emptyState = document.getElementById("emptyState");
 const pageNumbers = document.getElementById("pageNumbers");
@@ -962,6 +971,9 @@ function renderRight() {
                 ${shipments
                 .map((s) => {
                   const settings = getShipmentSettings(o, s);
+                  const shipmentAllPicked = s.items.every((p) =>
+                    pickedProducts.has(`${o.id}::${s.id}::${p.sku}`)
+                  );
                   return `
                       <div class="shipment-block">
                         ${hasMultipleShipments
@@ -1036,7 +1048,7 @@ function renderRight() {
                       })
                       .join("")}
                         </div>
-                        ${settings.carrier
+                        ${shipmentAllPicked && settings.carrier
                       ? `<div class="shipment-footer">
                                 <button
                                   type="button"
@@ -1155,16 +1167,50 @@ function renderRight() {
       rightContent.querySelectorAll("[data-print-shipment]").forEach((btn) => {
         btn.onclick = () => {
           const [orderId, shipmentLabel] = btn.dataset.printShipment.split("::");
-          toast(`Printing label for ${orderId} (${shipmentLabel}).`);
+          const order = ORDERS.find((x) => x.id === orderId);
+          if (!order) return;
+          const shipment = getOrderShipments(order).find(
+            (s) => s.label === shipmentLabel
+          );
+          if (!shipment) return;
+          const settings = getShipmentSettings(order, shipment);
+          openPrintConfirmModal(
+            [
+              {
+                orderId: order.id,
+                shipmentLabel: shipment.label,
+                carrier: settings.carrier,
+                warehouse: settings.warehouse,
+                itemCount: shipment.items.reduce((sum, p) => sum + p.qty, 0)
+              }
+            ],
+            `Printing label for ${orderId} (${shipmentLabel}).`
+          );
         };
       });
 
       const printOrdersLabelBtn = document.getElementById("printOrdersLabelBtn");
       if (printOrdersLabelBtn) {
         printOrdersLabelBtn.onclick = () => {
-          toast(
-            `Printing labels for ${list.length} order${list.length === 1 ? "" : "s"
-            } (${totalShipmentsCount} shipment${totalShipmentsCount === 1 ? "" : "s"
+          const entries = [];
+          list.forEach((order) => {
+            getOrderShipments(order).forEach((s) => {
+              const settings = getShipmentSettings(order, s);
+              entries.push({
+                orderId: order.id,
+                shipmentLabel: s.label,
+                carrier: settings.carrier,
+                warehouse: settings.warehouse,
+                itemCount: s.items.reduce((sum, p) => sum + p.qty, 0)
+              });
+            });
+          });
+          openPrintConfirmModal(
+            entries,
+            `Printing labels for ${list.length} order${
+              list.length === 1 ? "" : "s"
+            } (${totalShipmentsCount} shipment${
+              totalShipmentsCount === 1 ? "" : "s"
             }).`
           );
         };
@@ -1526,22 +1572,119 @@ searchInput.addEventListener("input", (event) => {
   allProductsBackdrop.addEventListener("click", closeAllProductsModal);
   allProductsSort.addEventListener("change", renderAllProductsModal);
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      if (!mobileFilterModal.hidden) {
-        closeMobileFilterModal();
-      } else if (!assignModal.hidden) {
-        closeAssignModal();
-      } else if (!allProductsModal.hidden) {
-        closeAllProductsModal();
-      } else if (!orderDetailOffcanvas.hidden) {
-        closeOrderDetail();
-      } else if (!assigneeFilterMenu.hidden) {
-        assigneeFilterMenu.hidden = true;
-        assigneeFilterBtn.setAttribute("aria-expanded", "false");
-      }
+function updatePrintConfirmState() {
+  const checkboxes = printConfirmBody.querySelectorAll("[data-print-idx]");
+  let checkedCount = 0;
+  checkboxes.forEach((cb) => {
+    const itemEl = cb.closest(".print-confirm-item");
+    if (cb.checked) {
+      checkedCount += 1;
+      itemEl.classList.remove("is-skipped");
+    } else {
+      itemEl.classList.add("is-skipped");
     }
   });
+
+  const total = pendingPrintEntries.length;
+  printConfirmSubtitle.textContent = `${checkedCount} of ${total} shipment${
+    total === 1 ? "" : "s"
+  } selected to print`;
+  confirmPrintBtn.disabled = checkedCount === 0;
+}
+
+function openPrintConfirmModal(entries, successMessage) {
+  pendingPrintMessage = successMessage;
+  pendingPrintEntries = entries;
+
+  printConfirmBody.innerHTML = `
+    <p class="print-confirm-note">
+      Uncheck any order/shipment to skip printing its label.
+    </p>
+    <div class="print-confirm-list">
+      ${entries
+        .map(
+          (e, idx) => `
+            <div class="print-confirm-item">
+              <div class="print-confirm-item-info">
+                <div class="print-confirm-item-top">
+                  <span>${escapeHtml(e.orderId)} · ${escapeHtml(e.shipmentLabel)}</span>
+                  <span class="qty-pill">${e.itemCount} ${e.itemCount === 1 ? "item" : "items"}</span>
+                </div>
+                <div class="print-confirm-item-meta">
+                  Carrier: <strong>${escapeHtml(e.carrier)}</strong> · Warehouse: ${escapeHtml(e.warehouse)}
+                </div>
+              </div>
+              <label class="print-confirm-check-wrap" title="Uncheck to skip printing">
+                <input type="checkbox" data-print-idx="${idx}" checked />
+                <span>Print</span>
+              </label>
+            </div>
+          `
+        )
+        .join("")}
+    </div>
+  `;
+
+  printConfirmBody.querySelectorAll("[data-print-idx]").forEach((cb) => {
+    cb.addEventListener("change", updatePrintConfirmState);
+  });
+
+  updatePrintConfirmState();
+  printConfirmBackdrop.hidden = false;
+  printConfirmModal.hidden = false;
+}
+
+function closePrintConfirmModal() {
+  pendingPrintMessage = "";
+  pendingPrintEntries = [];
+  printConfirmBackdrop.hidden = true;
+  printConfirmModal.hidden = true;
+}
+
+closePrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
+cancelPrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
+printConfirmBackdrop.addEventListener("click", closePrintConfirmModal);
+confirmPrintBtn.addEventListener("click", () => {
+  const checkedBoxes = [
+    ...printConfirmBody.querySelectorAll("[data-print-idx]:checked")
+  ];
+  const printedCount = checkedBoxes.length;
+  const skippedCount = pendingPrintEntries.length - printedCount;
+
+  if (printedCount === 0) return;
+
+  const msg =
+    skippedCount > 0
+      ? `Printing labels for ${printedCount} shipment${
+          printedCount === 1 ? "" : "s"
+        } (${skippedCount} skipped).`
+      : pendingPrintMessage ||
+        `Printing labels for ${printedCount} shipment${
+          printedCount === 1 ? "" : "s"
+        }.`;
+
+  closePrintConfirmModal();
+  toast(msg);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (!printConfirmModal.hidden) {
+      closePrintConfirmModal();
+    } else if (!mobileFilterModal.hidden) {
+      closeMobileFilterModal();
+    } else if (!assignModal.hidden) {
+      closeAssignModal();
+    } else if (!allProductsModal.hidden) {
+      closeAllProductsModal();
+    } else if (!orderDetailOffcanvas.hidden) {
+      closeOrderDetail();
+    } else if (!assigneeFilterMenu.hidden) {
+      assigneeFilterMenu.hidden = true;
+      assigneeFilterBtn.setAttribute("aria-expanded", "false");
+    }
+  }
+});
 
   mobileSelectedFab.addEventListener("click", () => {
     pickingMode = false;
