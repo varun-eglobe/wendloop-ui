@@ -622,35 +622,30 @@ select {
 }
 
 .panel-top {
-  padding: 14px 16px;
+  padding: 12px 16px;
   background-color: var(--bg-table-head);
   border-bottom: 1px solid var(--border-table);
 }
 
-.panel-top-row {
+.left-panel-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 58px;
+}
+
+.left-panel-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .panel-heading {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
-}
-
-.panel-sub-row {
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.panel-meta {
-  font-size: 12px;
-  color: var(--text-secondary);
 }
 
 .panel-top-actions {
@@ -660,7 +655,7 @@ select {
 }
 
 .bulk-assign-btn {
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   font-size: 12px;
 }
