@@ -441,12 +441,19 @@ const STAGE_CLASS_MAP = {
 const state = {
   orderView: "ready",
   search: "",
-  channel: "",
+  channels: new Set(),
   assignees: new Set(["Me"]),
   dateSort: "asc",
   page: 1,
   perPage: 10
 };
+
+const CHANNEL_OPTIONS = [
+  "Amazon",
+  "Shopify",
+  "WooCommerce",
+  "Adobe Commerce"
+];
 
 const ASSIGNEE_OPTIONS = [
   "Me",
@@ -520,7 +527,11 @@ const searchInput = document.getElementById("searchInput");
 const sideMenuNav = document.getElementById("sideMenuNav");
 const pageTitle = document.getElementById("pageTitle");
 const breadcrumbCurrent = document.getElementById("breadcrumbCurrent");
-const channelFilter = document.getElementById("channelFilter");
+const channelFilterWrap = document.getElementById("channelFilterWrap");
+const channelFilterBtn = document.getElementById("channelFilterBtn");
+const channelFilterLabel = document.getElementById("channelFilterLabel");
+const channelFilterMenu = document.getElementById("channelFilterMenu");
+const channelCheckboxes = document.getElementById("channelCheckboxes");
 const assigneeFilterWrap = document.getElementById("assigneeFilterWrap");
 const assigneeFilterBtn = document.getElementById("assigneeFilterBtn");
 const assigneeFilterLabel = document.getElementById("assigneeFilterLabel");
@@ -534,7 +545,7 @@ const activeFilterChips = document.getElementById("activeFilterChips");
 const mobileFilterBackdrop = document.getElementById("mobileFilterBackdrop");
 const mobileFilterModal = document.getElementById("mobileFilterModal");
 const closeMobileFilterBtn = document.getElementById("closeMobileFilterBtn");
-const mobileChannelFilter = document.getElementById("mobileChannelFilter");
+const mobileChannelCheckboxes = document.getElementById("mobileChannelCheckboxes");
 const mobileDateSortFilter = document.getElementById("mobileDateSortFilter");
 const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
 const mobileFilterClearBtn = document.getElementById("mobileFilterClearBtn");
@@ -699,7 +710,7 @@ function getFilteredOrders() {
       if (state.orderView === "kitting" || state.orderView === "pickup") {
         return false;
       }
-      if (state.channel && order.channel !== state.channel) return false;
+      if (state.channels.size && !state.channels.has(order.channel)) return false;
       if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
         return false;
       }
@@ -1893,13 +1904,6 @@ searchInput.addEventListener("input", (event) => {
       renderOrders();
     });
 
-  channelFilter.addEventListener("change", (event) => {
-    state.channel = event.target.value;
-    state.page = 1;
-    syncSelectStyle(channelFilter);
-    renderOrders();
-  });
-
   dateSortFilter.addEventListener("change", (event) => {
     state.dateSort = event.target.value;
     state.page = 1;
@@ -1909,15 +1913,15 @@ searchInput.addEventListener("input", (event) => {
 
   clearAllBtn.addEventListener("click", () => {
     state.search = "";
-    state.channel = "";
+    state.channels.clear();
     state.assignees = new Set(["Me"]);
     state.dateSort = "asc";
     state.page = 1;
 
     searchInput.value = "";
-    channelFilter.value = "";
     dateSortFilter.value = "asc";
-    [channelFilter, dateSortFilter].forEach(syncSelectStyle);
+    syncSelectStyle(dateSortFilter);
+    renderChannelFilter();
     renderAssigneeFilter();
 
     renderOrders();
@@ -1937,6 +1941,56 @@ searchInput.addEventListener("input", (event) => {
     });
     pickingMode = false;
     renderOrders();
+  });
+
+  function renderChannelFilter() {
+    const count = state.channels.size;
+    if (count === 0) {
+      channelFilterLabel.textContent = "Sales channel";
+    } else if (count === 1) {
+      channelFilterLabel.textContent = [...state.channels][0];
+    } else {
+      channelFilterLabel.textContent = `Sales channel (${count})`;
+    }
+    channelFilterBtn.classList.toggle("has-value", count > 0);
+
+    channelCheckboxes.innerHTML = CHANNEL_OPTIONS.map(
+      (name) => `
+      <label class="multi-select-option">
+        <input
+          type="checkbox"
+          value="${escapeHtml(name)}"
+          data-channel-filter="${escapeHtml(name)}"
+          ${state.channels.has(name) ? "checked" : ""}
+        />
+        <span>${escapeHtml(name)}</span>
+      </label>
+    `
+    ).join("");
+
+    channelCheckboxes.querySelectorAll("[data-channel-filter]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (cb.checked) {
+          state.channels.add(cb.dataset.channelFilter);
+        } else {
+          state.channels.delete(cb.dataset.channelFilter);
+        }
+        state.page = 1;
+        renderChannelFilter();
+        renderOrders();
+      });
+    });
+  }
+
+  channelFilterBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const isOpen = !channelFilterMenu.hidden;
+    channelFilterMenu.hidden = isOpen;
+    channelFilterBtn.setAttribute("aria-expanded", String(!isOpen));
+    if (!isOpen) {
+      assigneeFilterMenu.hidden = true;
+      assigneeFilterBtn.setAttribute("aria-expanded", "false");
+    }
   });
 
   function renderAssigneeFilter() {
@@ -1983,9 +2037,17 @@ searchInput.addEventListener("input", (event) => {
     const isOpen = !assigneeFilterMenu.hidden;
     assigneeFilterMenu.hidden = isOpen;
     assigneeFilterBtn.setAttribute("aria-expanded", String(!isOpen));
+    if (!isOpen) {
+      channelFilterMenu.hidden = true;
+      channelFilterBtn.setAttribute("aria-expanded", "false");
+    }
   });
 
   document.addEventListener("click", (event) => {
+    if (!channelFilterWrap.contains(event.target)) {
+      channelFilterMenu.hidden = true;
+      channelFilterBtn.setAttribute("aria-expanded", "false");
+    }
     if (!assigneeFilterWrap.contains(event.target)) {
       assigneeFilterMenu.hidden = true;
       assigneeFilterBtn.setAttribute("aria-expanded", "false");
@@ -2160,7 +2222,9 @@ document.addEventListener("keydown", (event) => {
       closeAllProductsModal();
     } else if (!orderDetailOffcanvas.hidden) {
       closeOrderDetail();
-    } else if (!assigneeFilterMenu.hidden) {
+    } else if (!channelFilterMenu.hidden || !assigneeFilterMenu.hidden) {
+      channelFilterMenu.hidden = true;
+      channelFilterBtn.setAttribute("aria-expanded", "false");
       assigneeFilterMenu.hidden = true;
       assigneeFilterBtn.setAttribute("aria-expanded", "false");
     } else if (focusedOrderId) {
@@ -2315,9 +2379,9 @@ document.addEventListener("keydown", (event) => {
   initFulfilledDateRange();
   function updateMobileFilterUI() {
     const chips = [];
-    if (state.channel) {
-      chips.push({ type: "channel", label: `Channel: ${state.channel}` });
-    }
+    state.channels.forEach((name) => {
+      chips.push({ type: "channel", value: name, label: `Channel: ${name}` });
+    });
     if (state.dateSort === "desc") {
       chips.push({ type: "dateSort", label: "Date: Newest first" });
     }
@@ -2357,9 +2421,8 @@ document.addEventListener("keydown", (event) => {
         const type = chip.dataset.chipType;
         const val = chip.dataset.chipValue;
         if (type === "channel") {
-          state.channel = "";
-          channelFilter.value = "";
-          syncSelectStyle(channelFilter);
+          state.channels.delete(val);
+          renderChannelFilter();
         } else if (type === "dateSort") {
           state.dateSort = "asc";
           dateSortFilter.value = "asc";
@@ -2375,7 +2438,19 @@ document.addEventListener("keydown", (event) => {
   }
 
   function openMobileFilterModal() {
-    mobileChannelFilter.value = state.channel;
+    mobileChannelCheckboxes.innerHTML = CHANNEL_OPTIONS.map(
+      (name) => `
+      <label class="multi-select-option">
+        <input
+          type="checkbox"
+          value="${escapeHtml(name)}"
+          data-mobile-channel="${escapeHtml(name)}"
+          ${state.channels.has(name) ? "checked" : ""}
+        />
+        <span>${escapeHtml(name)}</span>
+      </label>
+    `
+    ).join("");
     mobileDateSortFilter.value = state.dateSort;
     mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
       (name) => `
@@ -2404,7 +2479,11 @@ document.addEventListener("keydown", (event) => {
   mobileFilterBackdrop.addEventListener("click", closeMobileFilterModal);
 
   mobileFilterClearBtn.addEventListener("click", () => {
-    mobileChannelFilter.value = "";
+    mobileChannelCheckboxes
+      .querySelectorAll("[data-mobile-channel]")
+      .forEach((cb) => {
+        cb.checked = false;
+      });
     mobileDateSortFilter.value = "asc";
     mobileAssigneeCheckboxes
       .querySelectorAll("[data-mobile-assignee]")
@@ -2414,7 +2493,12 @@ document.addEventListener("keydown", (event) => {
   });
 
   mobileFilterApplyBtn.addEventListener("click", () => {
-    state.channel = mobileChannelFilter.value;
+    state.channels.clear();
+    mobileChannelCheckboxes
+      .querySelectorAll("[data-mobile-channel]:checked")
+      .forEach((cb) => {
+        state.channels.add(cb.value);
+      });
     state.dateSort = mobileDateSortFilter.value;
     state.assignees.clear();
     mobileAssigneeCheckboxes
@@ -2424,9 +2508,9 @@ document.addEventListener("keydown", (event) => {
       });
     state.page = 1;
 
-    channelFilter.value = state.channel;
     dateSortFilter.value = state.dateSort;
-    [channelFilter, dateSortFilter].forEach(syncSelectStyle);
+    syncSelectStyle(dateSortFilter);
+    renderChannelFilter();
     renderAssigneeFilter();
 
     closeMobileFilterModal();
@@ -2462,6 +2546,7 @@ sideMenuNav.querySelectorAll("[data-order-view]").forEach((btn) => {
   });
 });
 
-updateFulfilledCount();
+  updateFulfilledCount();
+  renderChannelFilter();
   renderAssigneeFilter();
   renderOrders();
