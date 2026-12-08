@@ -444,7 +444,7 @@ const state = {
   stage: "",
   channel: "",
   assignees: new Set(["Me"]),
-  dateSort: "desc",
+  dateSort: "asc",
   page: 1,
   perPage: 10
 };
@@ -1126,13 +1126,20 @@ function renderRight() {
                 data-accordion-toggle="${escapeHtml(o.id)}"
               >
                 <div class="selected-card-title-group">
-                  <span class="selected-order-num">${escapeHtml(orderNum)}</span>
                   <div>
                     <div class="selected-id">${escapeHtml(o.id)}</div>
                     <div class="selected-customer">${escapeHtml(o.recipient)} · ${escapeHtml(o.channel)}</div>
                   </div>
                 </div>
                 <div class="selected-card-head-actions">
+                  <span
+                    class="selected-order-num"
+                    title="Pick and keep items for this order in Tray ${escapeHtml(orderNum)}"
+                    aria-label="Tray ${escapeHtml(orderNum)}"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18l-1.5 9a2 2 0 0 1-2 1.7H6.5a2 2 0 0 1-2-1.7L3 10z" /><path d="M7 10V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4" /></svg>
+                    <span>Tray ${escapeHtml(orderNum)}</span>
+                  </span>
                   <span
                     class="shipment-status-icon ${shipmentStatusClass}"
                     title="${readyShipmentsCount}/${totalShipments} carrier${totalShipments === 1 ? "" : "s"} selected"
@@ -1803,13 +1810,13 @@ searchInput.addEventListener("input", (event) => {
     state.stage = "";
     state.channel = "";
     state.assignees = new Set(["Me"]);
-    state.dateSort = "desc";
+    state.dateSort = "asc";
     state.page = 1;
 
     searchInput.value = "";
     stageFilter.value = "";
     channelFilter.value = "";
-    dateSortFilter.value = "desc";
+    dateSortFilter.value = "asc";
     [stageFilter, channelFilter, dateSortFilter].forEach(syncSelectStyle);
     renderAssigneeFilter();
 
@@ -2214,8 +2221,8 @@ document.addEventListener("keydown", (event) => {
     if (state.channel) {
       chips.push({ type: "channel", label: `Channel: ${state.channel}` });
     }
-    if (state.dateSort === "asc") {
-      chips.push({ type: "dateSort", label: "Date: Oldest first" });
+    if (state.dateSort === "desc") {
+      chips.push({ type: "dateSort", label: "Date: Newest first" });
     }
     state.assignees.forEach((name) => {
       chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
@@ -2261,8 +2268,8 @@ document.addEventListener("keydown", (event) => {
           channelFilter.value = "";
           syncSelectStyle(channelFilter);
         } else if (type === "dateSort") {
-          state.dateSort = "desc";
-          dateSortFilter.value = "desc";
+          state.dateSort = "asc";
+          dateSortFilter.value = "asc";
           syncSelectStyle(dateSortFilter);
         } else if (type === "assignee") {
           state.assignees.delete(val);
@@ -2307,7 +2314,7 @@ document.addEventListener("keydown", (event) => {
   mobileFilterClearBtn.addEventListener("click", () => {
     mobileStageFilter.value = "";
     mobileChannelFilter.value = "";
-    mobileDateSortFilter.value = "desc";
+    mobileDateSortFilter.value = "asc";
     mobileAssigneeCheckboxes
       .querySelectorAll("[data-mobile-assignee]")
       .forEach((cb) => {

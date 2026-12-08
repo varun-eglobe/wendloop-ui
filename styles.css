@@ -482,31 +482,43 @@ select {
   background-color: var(--bg-white);
   border: 1px solid var(--border-card);
   border-radius: 8px;
-  padding: 16px;
+  padding: 10px 14px;
 }
 
 .filter-grid {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr auto;
-  gap: 12px;
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.search-field {
+  flex: 0 1 280px;
+  min-width: 200px;
+  margin-right: auto;
+}
+
+.filter-grid .select-field,
+.filter-grid .multi-select-field {
+  flex: 0 1 150px;
+  min-width: 130px;
 }
 
 .multi-select-field {
   position: relative;
-  height: 44px;
+  height: 36px;
   display: flex;
   align-items: center;
 }
 
 .multi-select-btn {
   width: 100%;
-  height: 44px;
-  padding: 0 36px 0 14px;
+  height: 36px;
+  padding: 0 30px 0 12px;
   border: 1px solid var(--border-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background-color: var(--bg-white);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--text-muted);
   text-align: left;
@@ -577,7 +589,7 @@ select {
 .input-field,
 .select-field {
   position: relative;
-  height: 44px;
+  height: 36px;
   display: flex;
   align-items: center;
 }
@@ -585,11 +597,11 @@ select {
 .text-input,
 .native-select {
   width: 100%;
-  height: 44px;
+  height: 36px;
   border: 1px solid var(--border-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background-color: var(--bg-white);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--text-primary);
   outline: none;
@@ -597,7 +609,7 @@ select {
 }
 
 .text-input {
-  padding: 8.5px 42px 8.5px 14px;
+  padding: 6px 36px 6px 12px;
 }
 
 .text-input::placeholder {
@@ -612,16 +624,16 @@ select {
 
 .field-icon-right {
   position: absolute;
-  right: 14px;
-  width: 24px;
-  height: 24px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
   pointer-events: none;
 }
 
 .native-select {
   appearance: none;
   -webkit-appearance: none;
-  padding: 0 36px 0 14px;
+  padding: 0 30px 0 12px;
   cursor: pointer;
   color: var(--text-muted);
 }
@@ -632,23 +644,23 @@ select {
 
 .select-chevron {
   position: absolute;
-  right: 7px;
-  width: 24px;
-  height: 24px;
+  right: 8px;
+  width: 18px;
+  height: 18px;
   pointer-events: none;
 }
 
 .clear-btn {
-  height: 44px;
-  min-width: 98px;
-  padding: 5px 20px;
+  height: 36px;
+  min-width: 84px;
+  padding: 0 14px;
   border: 1px solid var(--border-header);
-  border-radius: 10px;
+  border-radius: 8px;
   background-color: var(--bg-white);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 24.5px;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -1125,12 +1137,14 @@ select {
   }
 
   .filter-grid {
-    grid-template-columns: 1fr auto;
+    flex-wrap: nowrap;
     gap: 10px;
   }
 
   .search-field {
-    grid-column: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 0;
   }
 
   .filter-grid .select-field,
@@ -1140,10 +1154,10 @@ select {
   }
 
   .mobile-filters-btn {
-    height: 44px;
-    padding: 0 14px;
+    height: 36px;
+    padding: 0 12px;
     border: 1px solid var(--border-input);
-    border-radius: 10px;
+    border-radius: 8px;
     background-color: var(--bg-white);
     color: var(--text-primary);
     font-size: 13px;
@@ -1403,16 +1417,19 @@ select {
 }
 
 .selected-order-num {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 7px;
-  border-radius: 8px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
   background-color: var(--bg-table-head);
+  border: 1px solid #bfdbfe;
   color: var(--brand-blue);
-  font-size: 16px;
+  font-size: 11.5px;
   font-weight: 700;
-  line-height: 30px;
-  text-align: center;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
@@ -2994,10 +3011,9 @@ select {
   }
 
   .selected-order-num {
-    min-width: 26px;
-    height: 26px;
-    line-height: 26px;
-    font-size: 14px;
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
   }
 
   .product-row {
