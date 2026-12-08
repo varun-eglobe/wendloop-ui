@@ -441,7 +441,6 @@ const STAGE_CLASS_MAP = {
 const state = {
   orderView: "ready",
   search: "",
-  stage: "",
   channel: "",
   assignees: new Set(["Me"]),
   dateSort: "asc",
@@ -521,7 +520,6 @@ const searchInput = document.getElementById("searchInput");
 const sideMenuNav = document.getElementById("sideMenuNav");
 const pageTitle = document.getElementById("pageTitle");
 const breadcrumbCurrent = document.getElementById("breadcrumbCurrent");
-const stageFilter = document.getElementById("stageFilter");
 const channelFilter = document.getElementById("channelFilter");
 const assigneeFilterWrap = document.getElementById("assigneeFilterWrap");
 const assigneeFilterBtn = document.getElementById("assigneeFilterBtn");
@@ -536,7 +534,6 @@ const activeFilterChips = document.getElementById("activeFilterChips");
 const mobileFilterBackdrop = document.getElementById("mobileFilterBackdrop");
 const mobileFilterModal = document.getElementById("mobileFilterModal");
 const closeMobileFilterBtn = document.getElementById("closeMobileFilterBtn");
-const mobileStageFilter = document.getElementById("mobileStageFilter");
 const mobileChannelFilter = document.getElementById("mobileChannelFilter");
 const mobileDateSortFilter = document.getElementById("mobileDateSortFilter");
 const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
@@ -702,7 +699,6 @@ function getFilteredOrders() {
       if (state.orderView === "kitting" || state.orderView === "pickup") {
         return false;
       }
-      if (state.stage && order.stage !== state.stage) return false;
       if (state.channel && order.channel !== state.channel) return false;
       if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
         return false;
@@ -1048,19 +1044,22 @@ function renderRight() {
     ${focusedOrderId ? `<div class="focus-order-backdrop" id="focusOrderBackdrop"></div>` : ""}
     <div class="batch-summary">
       <div class="summary-top">
+        <span class="summary-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
+        </span>
         <strong>Batch summary</strong>
         <span class="stage-badge stage-ready-for-shipper">Ready to process</span>
       </div>
       <div class="summary-stats">
-        <div>
+        <div class="summary-stat-chip">
           <div class="stat-number">${list.length}</div>
           <div class="stat-label">Orders</div>
         </div>
-        <div>
+        <div class="summary-stat-chip">
           <div class="stat-number">${units}</div>
           <div class="stat-label">Total units</div>
         </div>
-        <div>
+        <div class="summary-stat-chip">
           <div class="stat-number">${uniqueSkus(list)}</div>
           <div class="stat-label">Unique SKUs</div>
         </div>
@@ -1137,8 +1136,8 @@ function renderRight() {
                     title="Pick and keep items for this order in Tray ${escapeHtml(orderNum)}"
                     aria-label="Tray ${escapeHtml(orderNum)}"
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18l-1.5 9a2 2 0 0 1-2 1.7H6.5a2 2 0 0 1-2-1.7L3 10z" /><path d="M7 10V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4" /></svg>
-                    <span>Tray ${escapeHtml(orderNum)}</span>
+                    <span class="tray-label">Tray</span>
+                    <span class="tray-value">${escapeHtml(orderNum)}</span>
                   </span>
                   <span
                     class="shipment-status-icon ${shipmentStatusClass}"
@@ -1248,7 +1247,11 @@ function renderRight() {
                                 </span>
                                 <div class="smart-box-header-actions">
                                   <button type="button" class="toolbar-link-btn" data-reset-boxes="${escapeHtml(shipKey)}">Auto</button>
-                                  <button type="button" class="view-btn smart-box-add-btn" data-add-box="${escapeHtml(shipKey)}">+ Add box</button>
+                                  ${
+                                    s.items.length > 1
+                                      ? `<button type="button" class="view-btn smart-box-add-btn" data-add-box="${escapeHtml(shipKey)}">+ Add box</button>`
+                                      : ""
+                                  }
                                 </div>
                               </div>
                               <div class="smart-box-list">
@@ -1786,16 +1789,11 @@ searchInput.addEventListener("input", (event) => {
       renderOrders();
     });
 
-  [
-    [stageFilter, "stage"],
-    [channelFilter, "channel"]
-  ].forEach(([el, key]) => {
-    el.addEventListener("change", (event) => {
-      state[key] = event.target.value;
-      state.page = 1;
-      syncSelectStyle(el);
-      renderOrders();
-    });
+  channelFilter.addEventListener("change", (event) => {
+    state.channel = event.target.value;
+    state.page = 1;
+    syncSelectStyle(channelFilter);
+    renderOrders();
   });
 
   dateSortFilter.addEventListener("change", (event) => {
@@ -1807,17 +1805,15 @@ searchInput.addEventListener("input", (event) => {
 
   clearAllBtn.addEventListener("click", () => {
     state.search = "";
-    state.stage = "";
     state.channel = "";
     state.assignees = new Set(["Me"]);
     state.dateSort = "asc";
     state.page = 1;
 
     searchInput.value = "";
-    stageFilter.value = "";
     channelFilter.value = "";
     dateSortFilter.value = "asc";
-    [stageFilter, channelFilter, dateSortFilter].forEach(syncSelectStyle);
+    [channelFilter, dateSortFilter].forEach(syncSelectStyle);
     renderAssigneeFilter();
 
     renderOrders();
@@ -2215,9 +2211,6 @@ document.addEventListener("keydown", (event) => {
   initFulfilledDateRange();
   function updateMobileFilterUI() {
     const chips = [];
-    if (state.stage) {
-      chips.push({ type: "stage", label: `Stage: ${state.stage}` });
-    }
     if (state.channel) {
       chips.push({ type: "channel", label: `Channel: ${state.channel}` });
     }
@@ -2259,11 +2252,7 @@ document.addEventListener("keydown", (event) => {
       chip.onclick = () => {
         const type = chip.dataset.chipType;
         const val = chip.dataset.chipValue;
-        if (type === "stage") {
-          state.stage = "";
-          stageFilter.value = "";
-          syncSelectStyle(stageFilter);
-        } else if (type === "channel") {
+        if (type === "channel") {
           state.channel = "";
           channelFilter.value = "";
           syncSelectStyle(channelFilter);
@@ -2282,7 +2271,6 @@ document.addEventListener("keydown", (event) => {
   }
 
   function openMobileFilterModal() {
-    mobileStageFilter.value = state.stage;
     mobileChannelFilter.value = state.channel;
     mobileDateSortFilter.value = state.dateSort;
     mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
@@ -2312,7 +2300,6 @@ document.addEventListener("keydown", (event) => {
   mobileFilterBackdrop.addEventListener("click", closeMobileFilterModal);
 
   mobileFilterClearBtn.addEventListener("click", () => {
-    mobileStageFilter.value = "";
     mobileChannelFilter.value = "";
     mobileDateSortFilter.value = "asc";
     mobileAssigneeCheckboxes
@@ -2323,7 +2310,6 @@ document.addEventListener("keydown", (event) => {
   });
 
   mobileFilterApplyBtn.addEventListener("click", () => {
-    state.stage = mobileStageFilter.value;
     state.channel = mobileChannelFilter.value;
     state.dateSort = mobileDateSortFilter.value;
     state.assignees.clear();
@@ -2334,10 +2320,9 @@ document.addEventListener("keydown", (event) => {
       });
     state.page = 1;
 
-    stageFilter.value = state.stage;
     channelFilter.value = state.channel;
     dateSortFilter.value = state.dateSort;
-    [stageFilter, channelFilter, dateSortFilter].forEach(syncSelectStyle);
+    [channelFilter, dateSortFilter].forEach(syncSelectStyle);
     renderAssigneeFilter();
 
     closeMobileFilterModal();
