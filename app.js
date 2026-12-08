@@ -565,6 +565,12 @@ const allPickedBackdrop = document.getElementById("allPickedBackdrop");
 const allPickedModal = document.getElementById("allPickedModal");
 const allPickedConfetti = document.getElementById("allPickedConfetti");
 const allPickedText = document.getElementById("allPickedText");
+const clearSelectionBackdrop = document.getElementById("clearSelectionBackdrop");
+const clearSelectionModal = document.getElementById("clearSelectionModal");
+const clearSelectionText = document.getElementById("clearSelectionText");
+const closeClearSelectionBtn = document.getElementById("closeClearSelectionBtn");
+const cancelClearSelectionBtn = document.getElementById("cancelClearSelectionBtn");
+const confirmClearSelectionBtn = document.getElementById("confirmClearSelectionBtn");
 let allPickedCloseTimer = null;
 let printingStepTimer = null;
 let printingCloseTimer = null;
@@ -1583,8 +1589,7 @@ function renderRight() {
       });
 
       document.getElementById("clearSelectionBtn").onclick = () => {
-        clearAllSelectedOrders();
-        renderOrders();
+        openClearSelectionModal();
       };
 
       rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
@@ -2283,6 +2288,30 @@ function showAllPickedPopup() {
 
 allPickedBackdrop.addEventListener("click", closeAllPickedPopup);
 
+function openClearSelectionModal() {
+  const count = selected.size;
+  if (!count) return;
+  clearSelectionText.textContent = `This will remove ${count} selected order${
+    count === 1 ? "" : "s"
+  } from your batch and clear their tray numbers, picked items, and carrier selections.`;
+  clearSelectionBackdrop.hidden = false;
+  clearSelectionModal.hidden = false;
+}
+
+function closeClearSelectionModal() {
+  clearSelectionBackdrop.hidden = true;
+  clearSelectionModal.hidden = true;
+}
+
+closeClearSelectionBtn.addEventListener("click", closeClearSelectionModal);
+cancelClearSelectionBtn.addEventListener("click", closeClearSelectionModal);
+clearSelectionBackdrop.addEventListener("click", closeClearSelectionModal);
+confirmClearSelectionBtn.addEventListener("click", () => {
+  clearAllSelectedOrders();
+  closeClearSelectionModal();
+  renderOrders();
+});
+
 closePrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
 cancelPrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
 printConfirmBackdrop.addEventListener("click", closePrintConfirmModal);
@@ -2319,7 +2348,9 @@ confirmPrintBtn.addEventListener("click", () => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    if (!allPickedModal.hidden) {
+    if (!clearSelectionModal.hidden) {
+      closeClearSelectionModal();
+    } else if (!allPickedModal.hidden) {
       closeAllPickedPopup();
     } else if (!printingStatusModal.hidden) {
       closePrintingStatusPopup();

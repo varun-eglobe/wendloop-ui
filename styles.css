@@ -39,6 +39,19 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+body:has(
+  .order-offcanvas:not([hidden]),
+  .products-modal:not([hidden]),
+  .assign-modal:not([hidden]),
+  .mobile-filter-modal:not([hidden]),
+  .print-confirm-modal:not([hidden]),
+  .printing-status-modal:not([hidden]),
+  .all-picked-modal:not([hidden]),
+  .selected-card.is-focused
+) {
+  overflow: hidden;
+}
+
 p,
 h1 {
   margin: 0;
@@ -1423,10 +1436,6 @@ select {
   flex-shrink: 0;
 }
 
-.selected-card:not(.is-collapsed) {
-  border-left: 3px solid var(--brand-blue);
-}
-
 .selected-card-head {
   display: flex;
   align-items: center;
@@ -1498,18 +1507,21 @@ select {
 }
 
 .picked-status-none {
-  background-color: var(--bg-pill-gray);
+  background-color: var(--bg-white);
+  border: 1px solid #d1d5db;
   color: var(--text-secondary);
 }
 
 .picked-status-partial {
-  background-color: #fff3cd;
-  color: #ed6c02;
+  background-color: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #b45309;
 }
 
 .picked-status-all {
-  background-color: #d4edda;
-  color: #2e7d32;
+  background-color: #dcfce7;
+  border: 1px solid #86efac;
+  color: #15803d;
 }
 
 .shipment-status-icon {
@@ -1529,18 +1541,21 @@ select {
 }
 
 .shipment-status-ready {
-  background-color: #d4edda;
-  color: #2e7d32;
+  background-color: #dcfce7;
+  border: 1px solid #86efac;
+  color: #15803d;
 }
 
 .shipment-status-partial {
-  background-color: #fff3cd;
-  color: #ed6c02;
+  background-color: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #b45309;
 }
 
 .shipment-status-pending {
-  background-color: var(--bg-pill-gray);
-  color: var(--text-gray-500);
+  background-color: var(--bg-white);
+  border: 1px solid #d1d5db;
+  color: var(--text-gray-600);
 }
 
 .accordion-chevron {
@@ -2655,6 +2670,29 @@ select {
 .assign-save-btn {
   width: auto;
   padding: 0 20px;
+}
+
+.clear-confirm-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.danger-btn {
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  background-color: #dc2626;
+  color: var(--bg-white);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.danger-btn:hover {
+  background-color: #b91c1c;
 }
 
 /* Mobile/Tablet Filter Modal */

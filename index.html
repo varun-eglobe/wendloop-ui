@@ -459,6 +459,27 @@
     <p id="allPickedText" class="all-picked-text"></p>
   </div>
 
+  <!-- Clear Selection Confirmation Modal -->
+  <div id="clearSelectionBackdrop" class="modal-backdrop" hidden></div>
+  <div id="clearSelectionModal" class="assign-modal" role="dialog" aria-modal="true"
+    aria-labelledby="clearSelectionTitle" hidden>
+    <div class="modal-header">
+      <div>
+        <h2 id="clearSelectionTitle" class="offcanvas-title">Clear Selected Orders?</h2>
+        <p class="offcanvas-subtitle">Confirm clearing your current batch</p>
+      </div>
+      <button type="button" id="closeClearSelectionBtn" class="offcanvas-close-btn"
+        aria-label="Close clear selection confirmation">&times;</button>
+    </div>
+    <div class="assign-modal-body">
+      <p id="clearSelectionText" class="clear-confirm-text"></p>
+    </div>
+    <div class="modal-footer assign-modal-footer">
+      <button type="button" id="cancelClearSelectionBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="confirmClearSelectionBtn" class="danger-btn assign-save-btn">Clear selection</button>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
