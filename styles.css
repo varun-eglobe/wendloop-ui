@@ -4,6 +4,11 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  touch-action: pan-x pan-y;
+}
+
 :root {
   --bg-white: #ffffff;
   --bg-subtle: #f6f6f6;
