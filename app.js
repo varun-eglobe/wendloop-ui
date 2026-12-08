@@ -459,7 +459,6 @@ const ASSIGNEE_OPTIONS = [
 
 const selected = new Set();
 const orderNumbers = new Map();
-let nextOrderNumber = 1;
 const pickedProducts = new Set();
 const shipmentConfig = new Map();
 const shipmentBoxes = new Map();
@@ -481,7 +480,10 @@ let focusedOrderId = null;
 function selectOrder(orderId) {
   selected.add(orderId);
   if (!orderNumbers.has(orderId)) {
-    orderNumbers.set(orderId, nextOrderNumber++);
+    const used = new Set(orderNumbers.values());
+    let num = 1;
+    while (used.has(num)) num += 1;
+    orderNumbers.set(orderId, num);
   }
 }
 
@@ -493,18 +495,21 @@ function deselectOrder(orderId) {
   [...pickedProducts].forEach((k) => {
     if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
   });
-  if (selected.size === 0) {
-    orderNumbers.clear();
-    nextOrderNumber = 1;
-  }
+  [...shipmentConfig.keys()].forEach((k) => {
+    if (k.startsWith(`${orderId}::`)) shipmentConfig.delete(k);
+  });
+  [...shipmentBoxes.keys()].forEach((k) => {
+    if (k.startsWith(`${orderId}::`)) shipmentBoxes.delete(k);
+  });
 }
 
 function clearAllSelectedOrders() {
   selected.clear();
   orderNumbers.clear();
-  nextOrderNumber = 1;
   expandedOrders.clear();
   pickedProducts.clear();
+  shipmentConfig.clear();
+  shipmentBoxes.clear();
   focusedOrderId = null;
 }
 
@@ -627,10 +632,7 @@ const totalUnits = (list) =>
 const uniqueSkus = (list) =>
   new Set(list.flatMap((o) => o.items.map((p) => p.sku))).size;
 
-function defaultCarrierForOrder(order) {
-  if (order.shipper === "UPS") return "UPS Ground – $10.00";
-  if (order.shipper === "FedEx") return "FedEx Home Delivery – $12.00";
-  if (order.shipper === "Aramex") return "Aramex Express – $18.00";
+function defaultCarrierForOrder() {
   return "";
 }
 
@@ -1082,9 +1084,17 @@ function renderRight() {
             const pickedItemsCount = allOrderItems.filter((k) =>
               pickedProducts.has(k)
             ).length;
-            const orderCarriersReady = shipments.every((s) =>
+            const totalShipments = shipments.length;
+            const readyShipmentsCount = shipments.filter((s) =>
               Boolean(getShipmentSettings(o, s).carrier)
-            );
+            ).length;
+            const orderCarriersReady =
+              totalShipments > 0 && readyShipmentsCount === totalShipments;
+            const shipmentStatusClass = orderCarriersReady
+              ? "shipment-status-ready"
+              : readyShipmentsCount > 0
+                ? "shipment-status-partial"
+                : "shipment-status-pending";
 
             let pickedStatusClass = "picked-status-none";
             let pickedStatusLabel = `0/${totalItemsCount} picked`;
@@ -1117,14 +1127,16 @@ function renderRight() {
                 </div>
                 <div class="selected-card-head-actions">
                   <span
-                    class="shipment-status-icon ${orderCarriersReady ? "shipment-status-ready" : "shipment-status-pending"}"
-                    title="${orderCarriersReady ? "Carrier selected" : "Carrier not selected"}"
-                    aria-label="${orderCarriersReady ? "Carrier selected" : "Carrier not selected"}"
+                    class="shipment-status-icon ${shipmentStatusClass}"
+                    title="${readyShipmentsCount}/${totalShipments} carrier${totalShipments === 1 ? "" : "s"} selected"
+                    aria-label="${readyShipmentsCount} of ${totalShipments} carriers selected"
                   >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>
+                    <span>${readyShipmentsCount}/${totalShipments}</span>
                     ${
                       orderCarriersReady
-                        ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`
-                        : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>`
+                        ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`
+                        : ""
                     }
                   </span>
                   <span class="picked-status-badge ${pickedStatusClass}">${pickedStatusLabel}</span>
