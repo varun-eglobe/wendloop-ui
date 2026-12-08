@@ -1194,6 +1194,34 @@ function renderRight() {
                             </div>
                           </label>
                         </div>
+                        <div class="product-list">
+                          ${s.items
+                      .map((p) => {
+                        const pickKey = `${o.id}::${s.id}::${p.sku}`;
+                        const isPicked = pickedProducts.has(pickKey);
+                        return `
+                                <div class="product-row ${isPicked ? "is-picked" : ""}">
+                                  <div>
+                                    <div class="product-name">${escapeHtml(p.name)}</div>
+                                    ${renderItemMeta(p.sku)}
+                                    ${renderItemGiftWrap(p)}
+                                  </div>
+                                  <div class="product-row-actions">
+                                    <span class="qty-pill">× ${p.qty}</span>
+                                    <button
+                                      type="button"
+                                      class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
+                                      data-pick="${escapeHtml(pickKey)}"
+                                      aria-pressed="${isPicked}"
+                                    >
+                                      ${isPicked ? "Picked ✓" : "Mark as picked"}
+                                    </button>
+                                  </div>
+                                </div>
+                              `;
+                      })
+                      .join("")}
+                        </div>
                         ${(() => {
                           const shipKey = `${o.id}::${s.id}`;
                           const boxes = getShipmentBoxes(o, s);
@@ -1275,34 +1303,6 @@ function renderRight() {
                             </div>
                           `;
                         })()}
-                        <div class="product-list">
-                          ${s.items
-                      .map((p) => {
-                        const pickKey = `${o.id}::${s.id}::${p.sku}`;
-                        const isPicked = pickedProducts.has(pickKey);
-                        return `
-                                <div class="product-row ${isPicked ? "is-picked" : ""}">
-                                  <div>
-                                    <div class="product-name">${escapeHtml(p.name)}</div>
-                                    ${renderItemMeta(p.sku)}
-                                    ${renderItemGiftWrap(p)}
-                                  </div>
-                                  <div class="product-row-actions">
-                                    <span class="qty-pill">× ${p.qty}</span>
-                                    <button
-                                      type="button"
-                                      class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
-                                      data-pick="${escapeHtml(pickKey)}"
-                                      aria-pressed="${isPicked}"
-                                    >
-                                      ${isPicked ? "Picked ✓" : "Mark as picked"}
-                                    </button>
-                                  </div>
-                                </div>
-                              `;
-                      })
-                      .join("")}
-                        </div>
                         ${shipmentAllPicked && settings.carrier
                       ? `<div class="shipment-footer">
                                 <button

@@ -1356,18 +1356,23 @@ select {
 }
 
 .selected-list {
-  padding: 0 20px 16px;
+  padding: 0 20px 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   flex: 1 1 auto;
 }
 
 .selected-card {
-  border: 1px solid var(--border-table);
+  border: 1px solid #d5d9e0;
   border-radius: 10px;
   overflow: hidden;
   background-color: var(--bg-white);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.selected-card:not(.is-collapsed) {
+  border-left: 3px solid var(--brand-blue);
 }
 
 .selected-card-head {
@@ -1380,6 +1385,10 @@ select {
   border-bottom: 1px solid var(--border-table);
   cursor: pointer;
   user-select: none;
+}
+
+.selected-card:not(.is-collapsed) .selected-card-head {
+  background-color: #f4f8fd;
 }
 
 .selected-card.is-collapsed .selected-card-head {
@@ -1651,7 +1660,7 @@ select {
 /* Smart Box Section */
 .smart-box-section {
   padding: 10px 14px;
-  background-color: var(--bg-subtle);
+  background-color: #f0f6fc;
   border-bottom: 1px solid var(--border-table);
   display: flex;
   flex-direction: column;
