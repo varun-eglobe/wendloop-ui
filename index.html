@@ -21,10 +21,7 @@
         </a>
 
         <nav class="primary-nav" aria-label="Main navigation">
-          <a href="#" class="nav-link">Dashboard</a>
           <a href="#" class="nav-link is-active" aria-current="page">Orders</a>
-          <a href="#" class="nav-link">Products</a>
-          <a href="#" class="nav-link">Plans</a>
           <button type="button" class="nav-link nav-dropdown-btn" id="moreMenuBtn" aria-expanded="false">
             <span>More</span>
             <img src="assets/ddc19.svg" alt="" width="20" height="20" class="icon-20" />
@@ -478,6 +475,16 @@
       <button type="button" id="cancelPrintConfirmBtn" class="secondary-btn">Cancel</button>
       <button type="button" id="confirmPrintBtn" class="primary-btn assign-save-btn">Confirm &amp; Print</button>
     </div>
+  </div>
+
+  <!-- Printing Status Popup Modal -->
+  <div id="printingStatusBackdrop" class="modal-backdrop" hidden></div>
+  <div id="printingStatusModal" class="printing-status-modal" role="dialog" aria-modal="true" aria-labelledby="printingStatusTitle" hidden>
+    <div id="printingStatusIcon" class="printing-status-icon is-loading" aria-hidden="true">
+      <span class="printing-spinner"></span>
+    </div>
+    <h3 id="printingStatusTitle" class="printing-status-title">Sending to printer...</h3>
+    <p id="printingStatusText" class="printing-status-text"></p>
   </div>
 
   <!-- Toast Notification -->

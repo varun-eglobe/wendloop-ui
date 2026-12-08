@@ -549,6 +549,13 @@ const printConfirmBody = document.getElementById("printConfirmBody");
 const closePrintConfirmBtn = document.getElementById("closePrintConfirmBtn");
 const cancelPrintConfirmBtn = document.getElementById("cancelPrintConfirmBtn");
 const confirmPrintBtn = document.getElementById("confirmPrintBtn");
+const printingStatusBackdrop = document.getElementById("printingStatusBackdrop");
+const printingStatusModal = document.getElementById("printingStatusModal");
+const printingStatusIcon = document.getElementById("printingStatusIcon");
+const printingStatusTitle = document.getElementById("printingStatusTitle");
+const printingStatusText = document.getElementById("printingStatusText");
+let printingStepTimer = null;
+let printingCloseTimer = null;
 let pendingPrintMessage = "";
 let pendingPrintEntries = [];
 const orderList = document.getElementById("orderList");
@@ -1974,6 +1981,38 @@ function closePrintConfirmModal() {
   printConfirmModal.hidden = true;
 }
 
+function closePrintingStatusPopup() {
+  clearTimeout(printingStepTimer);
+  clearTimeout(printingCloseTimer);
+  printingStatusBackdrop.hidden = true;
+  printingStatusModal.hidden = true;
+}
+
+function showPrintingStatusPopup(msg) {
+  clearTimeout(printingStepTimer);
+  clearTimeout(printingCloseTimer);
+
+  printingStatusIcon.className = "printing-status-icon is-loading";
+  printingStatusIcon.innerHTML = `<span class="printing-spinner"></span>`;
+  printingStatusTitle.textContent = "Sending to printer...";
+  printingStatusText.textContent = msg;
+
+  printingStatusBackdrop.hidden = false;
+  printingStatusModal.hidden = false;
+
+  printingStepTimer = setTimeout(() => {
+    printingStatusIcon.className = "printing-status-icon is-done";
+    printingStatusIcon.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`;
+    printingStatusTitle.textContent = "Print Request Sent";
+  }, 1100);
+
+  printingCloseTimer = setTimeout(() => {
+    closePrintingStatusPopup();
+  }, 2800);
+}
+
+printingStatusBackdrop.addEventListener("click", closePrintingStatusPopup);
+
 closePrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
 cancelPrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
 printConfirmBackdrop.addEventListener("click", closePrintConfirmModal);
@@ -1997,12 +2036,14 @@ confirmPrintBtn.addEventListener("click", () => {
         }.`;
 
   closePrintConfirmModal();
-  toast(msg);
+  showPrintingStatusPopup(msg);
 });
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    if (!printConfirmModal.hidden) {
+    if (!printingStatusModal.hidden) {
+      closePrintingStatusPopup();
+    } else if (!printConfirmModal.hidden) {
       closePrintConfirmModal();
     } else if (!mobileFilterModal.hidden) {
       closeMobileFilterModal();
