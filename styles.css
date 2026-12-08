@@ -692,7 +692,7 @@ select {
 /* 30% / 70% Split Workspace */
 .workspace-split {
   display: grid;
-  grid-template-columns: 3fr 7fr;
+  grid-template-columns: minmax(500px, 3fr) 7fr;
   gap: 16px;
   align-items: start;
   padding-bottom: 24px;
@@ -2986,23 +2986,159 @@ select {
   align-items: center;
   text-align: center;
   gap: 10px;
+  animation: printingModalPop 0.26s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 
 .printing-status-modal[hidden] {
   display: none;
 }
 
+@keyframes printingModalPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
 .printing-status-icon {
-  width: 48px;
-  height: 48px;
+  width: 58px;
+  height: 58px;
   border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.printing-status-icon.is-loading {
+  width: 210px;
+  height: 58px;
+  border-radius: 12px;
+  background-color: #f4f8fd;
+  border: 1px solid #dbeafe;
+  padding: 0 12px;
+}
+
+.print-queue-anim {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.print-queue-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 32px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.print-queue-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    #bfdbfe 0 6px,
+    transparent 6px 10px
+  );
+  transform: translateY(-50%);
+}
+
+.print-queue-label {
+  position: absolute;
+  left: -32px;
+  width: 26px;
+  height: 20px;
+  border-radius: 4px;
+  background-color: #ffffff;
+  border: 1.5px solid var(--brand-blue);
+  box-shadow: 0 2px 5px rgba(42, 121, 210, 0.16);
+  animation: labelQueueMove 1.2s linear infinite;
+}
+
+.print-queue-label::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  right: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background-color: var(--brand-blue);
+}
+
+.print-queue-label::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  width: 11px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: #93c5fd;
+}
+
+.print-queue-label.label-1 {
+  animation-delay: 0s;
+}
+
+.print-queue-label.label-2 {
+  animation-delay: -0.4s;
+}
+
+.print-queue-label.label-3 {
+  animation-delay: -0.8s;
+}
+
+@keyframes labelQueueMove {
+  0% {
+    transform: translateX(0) scale(0.9);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+    transform: translateX(22px) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(125px) scale(1);
+  }
+  100% {
+    transform: translateX(150px) scale(0.82);
+    opacity: 0;
+  }
+}
+
+.print-queue-printer {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.printing-status-icon.is-loading {
-  background-color: var(--bg-table-head);
+.printer-led {
+  animation: printerLedBlink 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes printerLedBlink {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .printing-status-icon.is-done {
@@ -3010,20 +3146,27 @@ select {
   color: #2e7d32;
   font-size: 22px;
   font-weight: 700;
+  animation: printingDonePop 0.32s cubic-bezier(0.22, 1.3, 0.36, 1) both;
 }
 
-.printing-spinner {
-  width: 24px;
-  height: 24px;
-  border: 3px solid rgba(42, 121, 210, 0.25);
-  border-top-color: var(--brand-blue);
-  border-radius: 50%;
-  animation: printingSpin 0.75s linear infinite;
+@keyframes printingDonePop {
+  0% {
+    transform: scale(0.78);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
-@keyframes printingSpin {
+.printing-check-path {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: printingCheckDraw 0.35s ease-out 0.08s forwards;
+}
+
+@keyframes printingCheckDraw {
   to {
-    transform: rotate(360deg);
+    stroke-dashoffset: 0;
   }
 }
 

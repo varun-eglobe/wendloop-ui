@@ -711,76 +711,76 @@ function getShipmentSettings(order, shipment) {
 
 function getFilteredOrders() {
   const query = state.search.trim().toLowerCase();
-    const filtered = ORDERS.filter((order) => {
-      if (state.orderView === "shipped" && order.stage !== "Sent to shipper") {
-        return false;
-      }
-      if (state.orderView === "on-hold" && order.stage !== "On hold") {
-        return false;
-      }
-      if (state.orderView === "kitting" || state.orderView === "pickup") {
-        return false;
-      }
-      if (state.channels.size && !state.channels.has(order.channel)) return false;
-      if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
-        return false;
-      }
-      if (!query) return true;
+  const filtered = ORDERS.filter((order) => {
+    if (state.orderView === "shipped" && order.stage !== "Sent to shipper") {
+      return false;
+    }
+    if (state.orderView === "on-hold" && order.stage !== "On hold") {
+      return false;
+    }
+    if (state.orderView === "kitting" || state.orderView === "pickup") {
+      return false;
+    }
+    if (state.channels.size && !state.channels.has(order.channel)) return false;
+    if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
+      return false;
+    }
+    if (!query) return true;
 
-      const searchable = [
-        order.id,
-        order.channel,
-        order.recipient,
-        order.destination,
-        order.itemsDetail,
-        order.warehouse,
-        order.merchant,
-        order.stage,
-        order.shipper,
-        order.tracking
-      ]
-        .join(" ")
-        .toLowerCase();
+    const searchable = [
+      order.id,
+      order.channel,
+      order.recipient,
+      order.destination,
+      order.itemsDetail,
+      order.warehouse,
+      order.merchant,
+      order.stage,
+      order.shipper,
+      order.tracking
+    ]
+      .join(" ")
+      .toLowerCase();
 
-      return searchable.includes(query);
-    });
+    return searchable.includes(query);
+  });
 
-    filtered.sort((a, b) => {
-      const timeA = Date.parse(a.received) || 0;
-      const timeB = Date.parse(b.received) || 0;
-      return state.dateSort === "asc" ? timeA - timeB : timeB - timeA;
-    });
+  filtered.sort((a, b) => {
+    const timeA = Date.parse(a.received) || 0;
+    const timeB = Date.parse(b.received) || 0;
+    return state.dateSort === "asc" ? timeA - timeB : timeB - timeA;
+  });
 
-    return filtered;
-  }
+  return filtered;
+}
 
 function renderOrders() {
-      const filtered = getFilteredOrders();
-      const totalPages = Math.max(1, Math.ceil(filtered.length / state.perPage));
-      if (state.page > totalPages) state.page = totalPages;
+  const filtered = getFilteredOrders();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / state.perPage));
+  if (state.page > totalPages) state.page = totalPages;
 
-      const startIndex = (state.page - 1) * state.perPage;
-      const pageItems = filtered.slice(startIndex, startIndex + state.perPage);
+  const startIndex = (state.page - 1) * state.perPage;
+  const pageItems = filtered.slice(startIndex, startIndex + state.perPage);
 
-      availableCount.textContent = `${filtered.length} available`;
-      const allFilteredSelected =
-        filtered.length > 0 &&
-        filtered.every((o) => selected.has(o.id));
-      selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
-      bulkAssignBtn.disabled = selected.size === 0;
+  availableCount.textContent = `${filtered.length} available`;
+  const allFilteredSelected =
+    filtered.length > 0 &&
+    filtered.every((o) => selected.has(o.id));
+  selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
+  bulkAssignBtn.disabled = selected.size === 0;
 
-      if (pageItems.length === 0) {
-        orderList.innerHTML = "";
-        emptyState.hidden = false;
-      } else {
-        emptyState.hidden = true;
-        orderList.innerHTML = pageItems
-          .map((order) => {
-            const isSelected = selected.has(order.id);
-            const assignee = getOrderAssignee(order.id);
-            const totalQty = order.items.reduce((sum, p) => sum + p.qty, 0);
+  if (pageItems.length === 0) {
+    orderList.innerHTML = "";
+    emptyState.hidden = false;
+  } else {
+    emptyState.hidden = true;
+    orderList.innerHTML = pageItems
+      .map((order) => {
+        const isSelected = selected.has(order.id);
+        const assignee = getOrderAssignee(order.id);
+        const totalQty = order.items.reduce((sum, p) => sum + p.qty, 0);
 
-            return `
+        return `
           <article class="order-card ${isSelected ? "is-selected" : ""}">
             <input
               type="checkbox"
@@ -807,129 +807,129 @@ function renderOrders() {
             </div>
           </article>
         `;
-          })
-          .join("");
+      })
+      .join("");
+  }
+
+  orderList.querySelectorAll("[data-select]").forEach((el) => {
+    el.addEventListener("change", () => {
+      if (el.checked) {
+        selectOrder(el.dataset.select);
+      } else {
+        deselectOrder(el.dataset.select);
       }
+      pickingMode = false;
+      renderOrders();
+    });
+  });
 
-      orderList.querySelectorAll("[data-select]").forEach((el) => {
-        el.addEventListener("change", () => {
-          if (el.checked) {
-            selectOrder(el.dataset.select);
-          } else {
-            deselectOrder(el.dataset.select);
-          }
-          pickingMode = false;
-          renderOrders();
-        });
-      });
+  orderList.querySelectorAll(".order-card-main").forEach((el) => {
+    el.addEventListener("click", () => {
+      const card = el.closest(".order-card");
+      const checkbox = card && card.querySelector("[data-select]");
+      if (!checkbox || checkbox.disabled) return;
+      if (selected.has(checkbox.dataset.select)) {
+        deselectOrder(checkbox.dataset.select);
+      } else {
+        selectOrder(checkbox.dataset.select);
+      }
+      pickingMode = false;
+      renderOrders();
+    });
+  });
 
-      orderList.querySelectorAll(".order-card-main").forEach((el) => {
-        el.addEventListener("click", () => {
-          const card = el.closest(".order-card");
-          const checkbox = card && card.querySelector("[data-select]");
-          if (!checkbox || checkbox.disabled) return;
-          if (selected.has(checkbox.dataset.select)) {
-            deselectOrder(checkbox.dataset.select);
-          } else {
-            selectOrder(checkbox.dataset.select);
-          }
-          pickingMode = false;
-          renderOrders();
-        });
-      });
+  orderList.querySelectorAll("[data-assign]").forEach((el) => {
+    el.addEventListener("click", () => {
+      openAssignModal(el.dataset.assign);
+    });
+  });
 
-      orderList.querySelectorAll("[data-assign]").forEach((el) => {
-        el.addEventListener("click", () => {
-          openAssignModal(el.dataset.assign);
-        });
-      });
+  orderList.querySelectorAll("[data-view]").forEach((el) => {
+    el.addEventListener("click", () => {
+      showOrder(el.dataset.view);
+    });
+  });
 
-      orderList.querySelectorAll("[data-view]").forEach((el) => {
-        el.addEventListener("click", () => {
-          showOrder(el.dataset.view);
-        });
-      });
-
-      renderPagination(totalPages);
-      renderRight();
-      updateMobileFilterUI();
-    }
+  renderPagination(totalPages);
+  renderRight();
+  updateMobileFilterUI();
+}
 
 function renderPagination(totalPages) {
-      prevPageBtn.disabled = state.page <= 1;
-      nextPageBtn.disabled = state.page >= totalPages;
+  prevPageBtn.disabled = state.page <= 1;
+  nextPageBtn.disabled = state.page >= totalPages;
 
-      const buttons = [];
-      for (let p = 1; p <= totalPages; p += 1) {
-        const activeClass = p === state.page ? "is-active" : "";
-        buttons.push(
-          `<button type="button" class="page-btn ${activeClass}" data-page="${p}" aria-label="Go to page ${p}" ${p === state.page ? 'aria-current="page"' : ""
-          }>${p}</button>`
-        );
-      }
-      pageNumbers.innerHTML = buttons.join("");
-    }
+  const buttons = [];
+  for (let p = 1; p <= totalPages; p += 1) {
+    const activeClass = p === state.page ? "is-active" : "";
+    buttons.push(
+      `<button type="button" class="page-btn ${activeClass}" data-page="${p}" aria-label="Go to page ${p}" ${p === state.page ? 'aria-current="page"' : ""
+      }>${p}</button>`
+    );
+  }
+  pageNumbers.innerHTML = buttons.join("");
+}
 
 function showOrder(id) {
-      activeView = id;
-      renderOrderDetail();
-      orderDetailBackdrop.hidden = false;
-      orderDetailOffcanvas.hidden = false;
-    }
+  activeView = id;
+  renderOrderDetail();
+  orderDetailBackdrop.hidden = false;
+  orderDetailOffcanvas.hidden = false;
+}
 
 function closeOrderDetail() {
-      activeView = null;
-      orderDetailBackdrop.hidden = true;
-      orderDetailOffcanvas.hidden = true;
-    }
+  activeView = null;
+  orderDetailBackdrop.hidden = true;
+  orderDetailOffcanvas.hidden = true;
+}
 
 function getDetailNavList() {
-      return selected.size > 0 ? selectedOrders() : getFilteredOrders();
-    }
+  return selected.size > 0 ? selectedOrders() : getFilteredOrders();
+}
 
 function renderOrderDetail() {
-      if (!activeView) return;
-      const o = ORDERS.find((x) => x.id === activeView);
-      if (!o) {
-        closeOrderDetail();
-        return;
-      }
+  if (!activeView) return;
+  const o = ORDERS.find((x) => x.id === activeView);
+  if (!o) {
+    closeOrderDetail();
+    return;
+  }
 
-      const navList = getDetailNavList();
-      const navIdx = navList.findIndex((x) => x.id === o.id);
-      const scopeLabel = selected.size > 0 ? "Selected" : "Filtered";
-      if (navList.length === 0) {
-        detailNavPos.textContent = "0 orders";
-        detailPrevBtn.disabled = true;
-        detailNextBtn.disabled = true;
-      } else if (navIdx === -1) {
-        detailNavPos.textContent = `${scopeLabel} (${navList.length})`;
-        detailPrevBtn.disabled = true;
-        detailNextBtn.disabled = false;
-      } else {
-        detailNavPos.textContent = `${scopeLabel}: ${navIdx + 1} of ${navList.length}`;
-        detailPrevBtn.disabled = navIdx <= 0;
-        detailNextBtn.disabled = navIdx >= navList.length - 1;
-      }
+  const navList = getDetailNavList();
+  const navIdx = navList.findIndex((x) => x.id === o.id);
+  const scopeLabel = selected.size > 0 ? "Selected" : "Filtered";
+  if (navList.length === 0) {
+    detailNavPos.textContent = "0 orders";
+    detailPrevBtn.disabled = true;
+    detailNextBtn.disabled = true;
+  } else if (navIdx === -1) {
+    detailNavPos.textContent = `${scopeLabel} (${navList.length})`;
+    detailPrevBtn.disabled = true;
+    detailNextBtn.disabled = false;
+  } else {
+    detailNavPos.textContent = `${scopeLabel}: ${navIdx + 1} of ${navList.length}`;
+    detailPrevBtn.disabled = navIdx <= 0;
+    detailNextBtn.disabled = navIdx >= navList.length - 1;
+  }
 
-      const badgeClass = STAGE_CLASS_MAP[o.stage] || "stage-picking";
-      const isSelected = selected.has(o.id);
-      const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
+  const badgeClass = STAGE_CLASS_MAP[o.stage] || "stage-picking";
+  const isSelected = selected.has(o.id);
+  const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
 
-      const assignee = getOrderAssignee(o.id);
-      const isAssignedToMe = assignee === "Me";
-      const detailsMeta = getOrderDetailsMeta(o);
-      const subtotal = o.items.reduce(
-        (sum, p) => sum + (SKU_PRICES[p.sku] || 25) * p.qty,
-        0
-      );
-      const tax = +(subtotal * 0.08).toFixed(2);
-      const orderTotal = +(subtotal + tax).toFixed(2);
+  const assignee = getOrderAssignee(o.id);
+  const isAssignedToMe = assignee === "Me";
+  const detailsMeta = getOrderDetailsMeta(o);
+  const subtotal = o.items.reduce(
+    (sum, p) => sum + (SKU_PRICES[p.sku] || 25) * p.qty,
+    0
+  );
+  const tax = +(subtotal * 0.08).toFixed(2);
+  const orderTotal = +(subtotal + tax).toFixed(2);
 
-      orderDetailTitle.textContent = `Order ${o.id}`;
-      orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
+  orderDetailTitle.textContent = `Order ${o.id}`;
+  orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
 
-      orderDetailBody.innerHTML = `
+  orderDetailBody.innerHTML = `
     <div class="detail-box">
       <div class="detail-head">
         <div>
@@ -965,9 +965,9 @@ function renderOrderDetail() {
       <div class="detail-products">
         <strong style="font-size:13px">Order items (${totalItemQty})</strong>
         ${o.items
-          .map((p) => {
-            const lineTotal = ((SKU_PRICES[p.sku] || 25) * p.qty).toFixed(2);
-            return `
+      .map((p) => {
+        const lineTotal = ((SKU_PRICES[p.sku] || 25) * p.qty).toFixed(2);
+        return `
               <div class="product-row">
                 <div>
                   <div class="product-name">${escapeHtml(p.name)}</div>
@@ -980,8 +980,8 @@ function renderOrderDetail() {
                 </div>
               </div>
             `;
-          })
-          .join("")}
+      })
+      .join("")}
       </div>
 
       <div class="detail-totals">
@@ -1008,61 +1008,61 @@ function renderOrderDetail() {
     </div>
   `;
 
-      document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
-      document.getElementById("toggleFromViewBtn").onclick = () => {
-        if (selected.has(o.id)) {
-          deselectOrder(o.id);
-        } else {
-          selectOrder(o.id);
-        }
-        closeOrderDetail();
-        renderOrders();
-      };
+  document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
+  document.getElementById("toggleFromViewBtn").onclick = () => {
+    if (selected.has(o.id)) {
+      deselectOrder(o.id);
+    } else {
+      selectOrder(o.id);
     }
+    closeOrderDetail();
+    renderOrders();
+  };
+}
 
 function renderRight() {
-      const list = selectedOrders();
-      selectedCount.textContent = `${list.length} selected`;
-      mobileSelectedFabCount.textContent = list.length;
-      mobileSelectedFab.hidden = list.length === 0;
+  const list = selectedOrders();
+  selectedCount.textContent = `${list.length} selected`;
+  mobileSelectedFabCount.textContent = list.length;
+  mobileSelectedFab.hidden = list.length === 0;
 
-      if (pickingMode && list.length) {
-        showPicking();
-        return;
-      }
+  if (pickingMode && list.length) {
+    showPicking();
+    return;
+  }
 
-      rightTitle.textContent = "Selected Orders";
-      rightSubtitle.textContent = "Orders added to your fulfillment batch";
+  rightTitle.textContent = "Selected Orders";
+  rightSubtitle.textContent = "Orders added to your fulfillment batch";
 
-      if (!list.length) {
-        rightContent.innerHTML = `
+  if (!list.length) {
+    rightContent.innerHTML = `
       <div class="drawer-empty">
         <strong>Select orders to begin</strong>
         <p>Check one or more orders from the left column. Their products and batch summary will appear here.</p>
       </div>
     `;
-        return;
-      }
+    return;
+  }
 
-      const units = totalUnits(list);
-      const hasCollapsed = list.some((o) => !expandedOrders.has(o.id));
-      const allBatchProductsPicked = list.every((o) =>
-        getOrderShipments(o).every((s) =>
-          s.items.every((p) => pickedProducts.has(`${o.id}::${s.id}::${p.sku}`))
-        )
-      );
-      const allCarriersSelected = list.every((o) =>
-        getOrderShipments(o).every((s) => Boolean(getShipmentSettings(o, s).carrier))
-      );
-      const readyToPrintLabel = allBatchProductsPicked && allCarriersSelected;
-      const totalShipmentsCount = list.reduce(
-        (sum, o) => sum + getOrderShipments(o).length,
-        0
-      );
-      if (focusedOrderId && !selected.has(focusedOrderId)) {
-        focusedOrderId = null;
-      }
-      rightContent.innerHTML = `
+  const units = totalUnits(list);
+  const hasCollapsed = list.some((o) => !expandedOrders.has(o.id));
+  const allBatchProductsPicked = list.every((o) =>
+    getOrderShipments(o).every((s) =>
+      s.items.every((p) => pickedProducts.has(`${o.id}::${s.id}::${p.sku}`))
+    )
+  );
+  const allCarriersSelected = list.every((o) =>
+    getOrderShipments(o).every((s) => Boolean(getShipmentSettings(o, s).carrier))
+  );
+  const readyToPrintLabel = allBatchProductsPicked && allCarriersSelected;
+  const totalShipmentsCount = list.reduce(
+    (sum, o) => sum + getOrderShipments(o).length,
+    0
+  );
+  if (focusedOrderId && !selected.has(focusedOrderId)) {
+    focusedOrderId = null;
+  }
+  rightContent.innerHTML = `
     ${focusedOrderId ? `<div class="focus-order-backdrop" id="focusOrderBackdrop"></div>` : ""}
     <div class="batch-summary">
       <div class="summary-top">
@@ -1092,7 +1092,7 @@ function renderRight() {
       <div class="selected-heading-actions">
         <button type="button" class="view-btn" id="viewAllProductsBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /><path d="M14 4h7" /><path d="M14 9h7" /><path d="M14 15h7" /><path d="M14 20h7" /></svg>
-          <span>View all products</span>
+          <span>Pick All Products</span>
         </button>
         <button type="button" class="toolbar-link-btn" id="toggleAllAccordionBtn">
           ${hasCollapsed ? "Expand all" : "Collapse all"}
@@ -1102,49 +1102,49 @@ function renderRight() {
     </div>
     <div class="selected-list">
       ${list
-          .map((o, orderIdx) => {
-            const shipments = getOrderShipments(o);
-            const hasMultipleShipments = shipments.length > 1;
-            const isCollapsed = !expandedOrders.has(o.id);
-            const allOrderItems = shipments.flatMap((s) =>
-              s.items.map((p) => `${o.id}::${s.id}::${p.sku}`)
-            );
-            const totalItemsCount = allOrderItems.length;
-            const pickedItemsCount = allOrderItems.filter((k) =>
-              pickedProducts.has(k)
-            ).length;
-            const totalShipments = shipments.length;
-            const readyShipmentsCount = shipments.filter((s) =>
-              Boolean(getShipmentSettings(o, s).carrier)
-            ).length;
-            const orderCarriersReady =
-              totalShipments > 0 && readyShipmentsCount === totalShipments;
-            const shipmentStatusClass = orderCarriersReady
-              ? "shipment-status-ready"
-              : readyShipmentsCount > 0
-                ? "shipment-status-partial"
-                : "shipment-status-pending";
+      .map((o, orderIdx) => {
+        const shipments = getOrderShipments(o);
+        const hasMultipleShipments = shipments.length > 1;
+        const isCollapsed = !expandedOrders.has(o.id);
+        const allOrderItems = shipments.flatMap((s) =>
+          s.items.map((p) => `${o.id}::${s.id}::${p.sku}`)
+        );
+        const totalItemsCount = allOrderItems.length;
+        const pickedItemsCount = allOrderItems.filter((k) =>
+          pickedProducts.has(k)
+        ).length;
+        const totalShipments = shipments.length;
+        const readyShipmentsCount = shipments.filter((s) =>
+          Boolean(getShipmentSettings(o, s).carrier)
+        ).length;
+        const orderCarriersReady =
+          totalShipments > 0 && readyShipmentsCount === totalShipments;
+        const shipmentStatusClass = orderCarriersReady
+          ? "shipment-status-ready"
+          : readyShipmentsCount > 0
+            ? "shipment-status-partial"
+            : "shipment-status-pending";
 
-            let pickedStatusClass = "picked-status-none";
-            let pickedStatusLabel = `0/${totalItemsCount} picked`;
-            if (pickedItemsCount > 0 && pickedItemsCount < totalItemsCount) {
-              pickedStatusClass = "picked-status-partial";
-              pickedStatusLabel = `${pickedItemsCount}/${totalItemsCount} picked`;
-            } else if (totalItemsCount > 0 && pickedItemsCount === totalItemsCount) {
-              pickedStatusClass = "picked-status-all";
-              pickedStatusLabel = `All picked <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`;
-            }
-            const orderNum = orderNumbers.get(o.id) || "";
-            const isFocused = focusedOrderId === o.id;
-            const effectiveCollapsed = isFocused ? false : isCollapsed;
-            const prevOrder = orderIdx > 0 ? list[orderIdx - 1] : null;
-            const nextOrder = orderIdx < list.length - 1 ? list[orderIdx + 1] : null;
-            const hasOrderNote = o.channel !== "Amazon" && Boolean(o.orderNote);
-            const hasGiftWrap = shipments.some((s) =>
-              s.items.some((p) => p.giftWrap || p.giftMessage)
-            );
+        let pickedStatusClass = "picked-status-none";
+        let pickedStatusLabel = `0/${totalItemsCount} picked`;
+        if (pickedItemsCount > 0 && pickedItemsCount < totalItemsCount) {
+          pickedStatusClass = "picked-status-partial";
+          pickedStatusLabel = `${pickedItemsCount}/${totalItemsCount} picked`;
+        } else if (totalItemsCount > 0 && pickedItemsCount === totalItemsCount) {
+          pickedStatusClass = "picked-status-all";
+          pickedStatusLabel = `All picked <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`;
+        }
+        const orderNum = orderNumbers.get(o.id) || "";
+        const isFocused = focusedOrderId === o.id;
+        const effectiveCollapsed = isFocused ? false : isCollapsed;
+        const prevOrder = orderIdx > 0 ? list[orderIdx - 1] : null;
+        const nextOrder = orderIdx < list.length - 1 ? list[orderIdx + 1] : null;
+        const hasOrderNote = o.channel !== "Amazon" && Boolean(o.orderNote);
+        const hasGiftWrap = shipments.some((s) =>
+          s.items.some((p) => p.giftWrap || p.giftMessage)
+        );
 
-            return `
+        return `
             <article class="selected-card ${effectiveCollapsed ? "is-collapsed" : ""} ${isFocused ? "is-focused" : ""}">
               <div
                 class="selected-card-head"
@@ -1157,20 +1157,18 @@ function renderRight() {
                   <div>
                     <div class="selected-id-row">
                       <span class="selected-id">${escapeHtml(o.id)}</span>
-                      ${
-                        hasOrderNote
-                          ? `<span class="order-head-flag is-note" title="Order note: ${escapeHtml(o.orderNote)}" aria-label="Has order note">
+                      ${hasOrderNote
+            ? `<span class="order-head-flag is-note" title="Order note: ${escapeHtml(o.orderNote)}" aria-label="Has order note">
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" /><path d="M15 3v4a2 2 0 0 0 2 2h4" /><path d="M7 13h10" /><path d="M7 17h6" /></svg>
                             </span>`
-                          : ""
-                      }
-                      ${
-                        hasGiftWrap
-                          ? `<span class="order-head-flag is-gift" title="Gift wrap or gift message requested" aria-label="Has gift wrap">
+            : ""
+          }
+                      ${hasGiftWrap
+            ? `<span class="order-head-flag is-gift" title="Gift wrap or gift message requested" aria-label="Has gift wrap">
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
                             </span>`
-                          : ""
-                      }
+            : ""
+          }
                     </div>
                     <div class="selected-customer">${escapeHtml(o.recipient)} · ${escapeHtml(o.channel)}</div>
                   </div>
@@ -1191,18 +1189,16 @@ function renderRight() {
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>
                     <span>${readyShipmentsCount}/${totalShipments}</span>
-                    ${
-                      orderCarriersReady
-                        ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`
-                        : ""
-                    }
+                    ${orderCarriersReady
+            ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`
+            : ""
+          }
                   </span>
                   <span class="picked-status-badge ${pickedStatusClass}">${pickedStatusLabel}</span>
                   <button type="button" class="remove-btn" aria-label="Remove ${escapeHtml(o.id)}" data-remove="${escapeHtml(o.id)}">&times;</button>
                   <img src="assets/d3de6.svg" alt="" width="20" height="20" class="accordion-chevron" />
-                  ${
-                    isFocused
-                      ? `<div class="focus-nav-group">
+                  ${isFocused
+            ? `<div class="focus-nav-group">
                           <button
                             type="button"
                             class="view-btn focus-nav-btn"
@@ -1219,8 +1215,8 @@ function renderRight() {
                             aria-label="Next order"
                           >Next &rarr;</button>
                         </div>`
-                      : ""
-                  }
+            : ""
+          }
                   <button
                     type="button"
                     class="focus-expand-btn"
@@ -1228,37 +1224,36 @@ function renderRight() {
                     title="${isFocused ? "Exit focus view" : "Expand to full screen"}"
                     aria-label="${isFocused ? "Exit focus view" : "Expand to full screen"}"
                   >
-                    ${
-                      isFocused
-                        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" /><line x1="14" y1="10" x2="21" y2="3" /><line x1="3" y1="21" x2="10" y2="14" /></svg>`
-                        : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" /></svg>`
-                    }
+                    ${isFocused
+            ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" /><line x1="14" y1="10" x2="21" y2="3" /><line x1="3" y1="21" x2="10" y2="14" /></svg>`
+            : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" /></svg>`
+          }
                   </button>
                 </div>
               </div>
               <div class="selected-card-body" ${effectiveCollapsed ? "hidden" : ""}>
                 ${renderOrderNotes(o)}
                 ${shipments
-                .map((s) => {
-                  const settings = getShipmentSettings(o, s);
-                  const shipmentAllPicked = s.items.every((p) =>
-                    pickedProducts.has(`${o.id}::${s.id}::${p.sku}`)
-                  );
-                  return `
+            .map((s) => {
+              const settings = getShipmentSettings(o, s);
+              const shipmentAllPicked = s.items.every((p) =>
+                pickedProducts.has(`${o.id}::${s.id}::${p.sku}`)
+              );
+              return `
                       <div class="shipment-block">
                         ${hasMultipleShipments
-                      ? `<div class="shipment-block-header">
+                  ? `<div class="shipment-block-header">
                                 <span>${escapeHtml(s.label)}</span>
                                 <span class="shipment-block-count">${s.items.length} ${s.items.length === 1 ? "item" : "items"}</span>
                               </div>`
-                      : ""
-                    }
+                  : ""
+                }
                         <div class="product-list">
                           ${s.items
-                      .map((p) => {
-                        const pickKey = `${o.id}::${s.id}::${p.sku}`;
-                        const isPicked = pickedProducts.has(pickKey);
-                        return `
+                  .map((p) => {
+                    const pickKey = `${o.id}::${s.id}::${p.sku}`;
+                    const isPicked = pickedProducts.has(pickKey);
+                    return `
                                 <div class="product-row ${isPicked ? "is-picked" : ""}">
                                   <div>
                                     <div class="product-name">${escapeHtml(p.name)}</div>
@@ -1278,13 +1273,13 @@ function renderRight() {
                                   </div>
                                 </div>
                               `;
-                      })
-                      .join("")}
+                  })
+                  .join("")}
                         </div>
                         ${(() => {
-                          const shipKey = `${o.id}::${s.id}`;
-                          const boxes = getShipmentBoxes(o, s);
-                          return `
+                  const shipKey = `${o.id}::${s.id}`;
+                  const boxes = getShipmentBoxes(o, s);
+                  return `
                             <div class="smart-box-section">
                               <div class="smart-box-header">
                                 <span class="smart-box-title">
@@ -1293,18 +1288,17 @@ function renderRight() {
                                 </span>
                                 <div class="smart-box-header-actions">
                                   <button type="button" class="toolbar-link-btn" data-reset-boxes="${escapeHtml(shipKey)}">Auto</button>
-                                  ${
-                                    s.items.length > 1
-                                      ? `<button type="button" class="view-btn smart-box-add-btn" data-add-box="${escapeHtml(shipKey)}">+ Add box</button>`
-                                      : ""
-                                  }
+                                  ${s.items.length > 1
+                      ? `<button type="button" class="view-btn smart-box-add-btn" data-add-box="${escapeHtml(shipKey)}">+ Add box</button>`
+                      : ""
+                    }
                                 </div>
                               </div>
                               <div class="smart-box-list">
                                 ${boxes
-                                  .map((box, boxIdx) => {
-                                    const boxUnits = box.items.reduce((sum, it) => sum + it.qty, 0);
-                                    return `
+                      .map((box, boxIdx) => {
+                        const boxUnits = box.items.reduce((sum, it) => sum + it.qty, 0);
+                        return `
                                       <div class="smart-box-card">
                                         <div class="smart-box-card-head">
                                           <span class="smart-box-label">Box ${boxIdx + 1}</span>
@@ -1315,57 +1309,54 @@ function renderRight() {
                                               aria-label="Choose box for Box ${boxIdx + 1}"
                                             >
                                               ${BOX_CATALOG.map(
-                                                (b) =>
-                                                  `<option value="${escapeHtml(b.id)}" ${box.boxId === b.id ? "selected" : ""}>${escapeHtml(b.name)}</option>`
-                                              ).join("")}
+                          (b) =>
+                            `<option value="${escapeHtml(b.id)}" ${box.boxId === b.id ? "selected" : ""}>${escapeHtml(b.name)}</option>`
+                        ).join("")}
                                             </select>
                                             <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
                                           </div>
                                           <span class="qty-pill">${boxUnits} ${boxUnits === 1 ? "item" : "items"}</span>
-                                          ${
-                                            boxes.length > 1
-                                              ? `<button type="button" class="remove-btn" aria-label="Remove Box ${boxIdx + 1}" data-remove-box="${escapeHtml(shipKey)}::${boxIdx}">&times;</button>`
-                                              : ""
-                                          }
+                                          ${boxes.length > 1
+                            ? `<button type="button" class="remove-btn" aria-label="Remove Box ${boxIdx + 1}" data-remove-box="${escapeHtml(shipKey)}::${boxIdx}">&times;</button>`
+                            : ""
+                          }
                                         </div>
                                         <div class="smart-box-items">
-                                          ${
-                                            box.items.length
-                                              ? box.items
-                                                  .map(
-                                                    (it, itemIdx) => `
+                                          ${box.items.length
+                            ? box.items
+                              .map(
+                                (it, itemIdx) => `
                                                       <div class="smart-box-item-row">
                                                         <span class="smart-box-item-info">
                                                           <span>${escapeHtml(it.name)} × ${it.qty}</span>
                                                           <span class="smart-box-dim">(${escapeHtml(formatDim(it.sku))})</span>
                                                         </span>
-                                                        ${
-                                                          boxes.length > 1
-                                                            ? `<select class="smart-box-move-select" data-move-item="${escapeHtml(shipKey)}::${boxIdx}::${itemIdx}" aria-label="Move ${escapeHtml(it.name)} to another box">
+                                                        ${boxes.length > 1
+                                    ? `<select class="smart-box-move-select" data-move-item="${escapeHtml(shipKey)}::${boxIdx}::${itemIdx}" aria-label="Move ${escapeHtml(it.name)} to another box">
                                                                 ${boxes
-                                                                  .map(
-                                                                    (_, targetIdx) =>
-                                                                      `<option value="${targetIdx}" ${targetIdx === boxIdx ? "selected" : ""}>Box ${targetIdx + 1}</option>`
-                                                                  )
-                                                                  .join("")}
+                                      .map(
+                                        (_, targetIdx) =>
+                                          `<option value="${targetIdx}" ${targetIdx === boxIdx ? "selected" : ""}>Box ${targetIdx + 1}</option>`
+                                      )
+                                      .join("")}
                                                               </select>`
-                                                            : ""
-                                                        }
+                                    : ""
+                                  }
                                                       </div>
                                                     `
-                                                  )
-                                                  .join("")
-                                              : `<div class="smart-box-dim">Empty box — move items here or choose box size</div>`
-                                          }
+                              )
+                              .join("")
+                            : `<div class="smart-box-dim">Empty box — move items here or choose box size</div>`
+                          }
                                         </div>
                                       </div>
                                     `;
-                                  })
-                                  .join("")}
+                      })
+                      .join("")}
                               </div>
                             </div>
                           `;
-                        })()}
+                })()}
                         <div class="shipment-controls">
                           <label class="shipment-field">
                             <span class="shipment-field-label">Carrier</span>
@@ -1377,17 +1368,17 @@ function renderRight() {
                               >
                                 <option value="">Choose carrier</option>
                                 ${CARRIER_OPTIONS.map(
-                      (opt) =>
-                        `<option value="${escapeHtml(opt)}" ${settings.carrier === opt ? "selected" : ""
-                        }>${escapeHtml(opt)}</option>`
-                    ).join("")}
+                  (opt) =>
+                    `<option value="${escapeHtml(opt)}" ${settings.carrier === opt ? "selected" : ""
+                    }>${escapeHtml(opt)}</option>`
+                ).join("")}
                               </select>
                               <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
                             </div>
                           </label>
                         </div>
                         ${shipmentAllPicked && settings.carrier
-                      ? `<div class="shipment-footer">
+                  ? `<div class="shipment-footer">
                                 <button
                                   type="button"
                                   class="print-label-sm-btn"
@@ -1396,337 +1387,335 @@ function renderRight() {
                                   Print Label
                                 </button>
                               </div>`
-                      : ""
-                    }
+                  : ""
+                }
                       </div>
                     `;
-                })
-                .join("")}
+            })
+            .join("")}
               </div>
             </article>
           `;
-          })
-          .join("")}
+      })
+      .join("")}
     </div>
     ${readyToPrintLabel
-          ? `<div class="drawer-footer">
+      ? `<div class="drawer-footer">
             <div class="next-note">
               <strong>Ready to ship:</strong> All items are picked and shipping carriers are selected for every order.
             </div>
             <button type="button" class="primary-btn print-label-btn" id="printOrdersLabelBtn">Print Orders Label</button>
           </div>`
-          : ""
-        }
+      : ""
+    }
   `;
 
-      document.getElementById("viewAllProductsBtn").onclick = openAllProductsModal;
+  document.getElementById("viewAllProductsBtn").onclick = openAllProductsModal;
 
-      document.getElementById("toggleAllAccordionBtn").onclick = () => {
-        const shouldExpand = list.some((o) => !expandedOrders.has(o.id));
-        list.forEach((o) => {
-          if (shouldExpand) {
-            expandedOrders.add(o.id);
-          } else {
-            expandedOrders.delete(o.id);
-          }
-        });
-        renderRight();
-      };
-
-      const focusOrderBackdrop = document.getElementById("focusOrderBackdrop");
-      if (focusOrderBackdrop) {
-        focusOrderBackdrop.onclick = () => {
-          focusedOrderId = null;
-          renderRight();
-        };
+  document.getElementById("toggleAllAccordionBtn").onclick = () => {
+    const shouldExpand = list.some((o) => !expandedOrders.has(o.id));
+    list.forEach((o) => {
+      if (shouldExpand) {
+        expandedOrders.add(o.id);
+      } else {
+        expandedOrders.delete(o.id);
       }
+    });
+    renderRight();
+  };
 
-      rightContent.querySelectorAll("[data-focus-order]").forEach((btn) => {
-        btn.onclick = (event) => {
-          event.stopPropagation();
-          const orderId = btn.dataset.focusOrder;
-          if (focusedOrderId === orderId) {
-            focusedOrderId = null;
+  const focusOrderBackdrop = document.getElementById("focusOrderBackdrop");
+  if (focusOrderBackdrop) {
+    focusOrderBackdrop.onclick = () => {
+      focusedOrderId = null;
+      renderRight();
+    };
+  }
+
+  rightContent.querySelectorAll("[data-focus-order]").forEach((btn) => {
+    btn.onclick = (event) => {
+      event.stopPropagation();
+      const orderId = btn.dataset.focusOrder;
+      if (focusedOrderId === orderId) {
+        focusedOrderId = null;
+      } else {
+        focusedOrderId = orderId;
+        expandedOrders.add(orderId);
+      }
+      renderRight();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-focus-nav]").forEach((btn) => {
+    btn.onclick = (event) => {
+      event.stopPropagation();
+      const targetId = btn.dataset.focusNav;
+      if (!targetId) return;
+      focusedOrderId = targetId;
+      expandedOrders.add(targetId);
+      renderRight();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-accordion-toggle]").forEach((head) => {
+    const toggle = (event) => {
+      if (event.target.closest("[data-remove], [data-focus-order], [data-focus-nav]")) return;
+      const orderId = head.dataset.accordionToggle;
+      if (focusedOrderId === orderId) return;
+      if (expandedOrders.has(orderId)) {
+        expandedOrders.delete(orderId);
+      } else {
+        expandedOrders.add(orderId);
+      }
+      renderRight();
+    };
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggle(event);
+      }
+    });
+  });
+
+  rightContent.querySelectorAll("[data-carrier-select]").forEach((sel) => {
+    sel.onchange = () => {
+      const key = sel.dataset.carrierSelect;
+      const current = shipmentConfig.get(key) || {};
+      shipmentConfig.set(key, { ...current, carrier: sel.value });
+      renderRight();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-add-box]").forEach((btn) => {
+    btn.onclick = () => {
+      const key = btn.dataset.addBox;
+      const boxes = shipmentBoxes.get(key) || [];
+      boxes.push({ boxId: "small", items: [] });
+      shipmentBoxes.set(key, boxes);
+      renderRight();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-reset-boxes]").forEach((btn) => {
+    btn.onclick = () => {
+      const key = btn.dataset.resetBoxes;
+      shipmentBoxes.delete(key);
+      toast("Smart Box suggestion restored.");
+      renderRight();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-box-select]").forEach((sel) => {
+    sel.onchange = () => {
+      const parts = sel.dataset.boxSelect.split("::");
+      const boxIdx = Number(parts.pop());
+      const key = parts.join("::");
+      const boxes = shipmentBoxes.get(key);
+      if (boxes && boxes[boxIdx]) {
+        boxes[boxIdx].boxId = sel.value;
+      }
+    };
+  });
+
+  rightContent.querySelectorAll("[data-remove-box]").forEach((btn) => {
+    btn.onclick = () => {
+      const parts = btn.dataset.removeBox.split("::");
+      const boxIdx = Number(parts.pop());
+      const key = parts.join("::");
+      const boxes = shipmentBoxes.get(key);
+      if (!boxes || boxes.length <= 1) return;
+      const [removed] = boxes.splice(boxIdx, 1);
+      if (removed && removed.items.length) {
+        removed.items.forEach((it) => {
+          const existing = boxes[0].items.find((x) => x.sku === it.sku);
+          if (existing) {
+            existing.qty += it.qty;
           } else {
-            focusedOrderId = orderId;
-            expandedOrders.add(orderId);
-          }
-          renderRight();
-        };
-      });
-
-      rightContent.querySelectorAll("[data-focus-nav]").forEach((btn) => {
-        btn.onclick = (event) => {
-          event.stopPropagation();
-          const targetId = btn.dataset.focusNav;
-          if (!targetId) return;
-          focusedOrderId = targetId;
-          expandedOrders.add(targetId);
-          renderRight();
-        };
-      });
-
-      rightContent.querySelectorAll("[data-accordion-toggle]").forEach((head) => {
-        const toggle = (event) => {
-          if (event.target.closest("[data-remove], [data-focus-order], [data-focus-nav]")) return;
-          const orderId = head.dataset.accordionToggle;
-          if (focusedOrderId === orderId) return;
-          if (expandedOrders.has(orderId)) {
-            expandedOrders.delete(orderId);
-          } else {
-            expandedOrders.add(orderId);
-          }
-          renderRight();
-        };
-        head.addEventListener("click", toggle);
-        head.addEventListener("keydown", (event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            toggle(event);
+            boxes[0].items.push({ ...it });
           }
         });
-      });
+      }
+      renderRight();
+    };
+  });
 
-      rightContent.querySelectorAll("[data-carrier-select]").forEach((sel) => {
-        sel.onchange = () => {
-          const key = sel.dataset.carrierSelect;
-          const current = shipmentConfig.get(key) || {};
-          shipmentConfig.set(key, { ...current, carrier: sel.value });
-          renderRight();
-        };
-      });
+  rightContent.querySelectorAll("[data-move-item]").forEach((sel) => {
+    sel.onchange = () => {
+      const parts = sel.dataset.moveItem.split("::");
+      const itemIdx = Number(parts.pop());
+      const fromBoxIdx = Number(parts.pop());
+      const key = parts.join("::");
+      const toBoxIdx = Number(sel.value);
+      const boxes = shipmentBoxes.get(key);
+      if (!boxes || fromBoxIdx === toBoxIdx || !boxes[fromBoxIdx] || !boxes[toBoxIdx]) return;
+      const [moved] = boxes[fromBoxIdx].items.splice(itemIdx, 1);
+      if (moved) {
+        const existing = boxes[toBoxIdx].items.find((x) => x.sku === moved.sku);
+        if (existing) {
+          existing.qty += moved.qty;
+        } else {
+          boxes[toBoxIdx].items.push(moved);
+        }
+      }
+      renderRight();
+    };
+  });
 
-      rightContent.querySelectorAll("[data-add-box]").forEach((btn) => {
-        btn.onclick = () => {
-          const key = btn.dataset.addBox;
-          const boxes = shipmentBoxes.get(key) || [];
-          boxes.push({ boxId: "small", items: [] });
-          shipmentBoxes.set(key, boxes);
-          renderRight();
-        };
-      });
+  rightContent.querySelectorAll("[data-pick]").forEach((btn) => {
+    btn.onclick = () => {
+      const wasAllPicked = areAllSelectedProductsPicked();
+      const key = btn.dataset.pick;
+      if (pickedProducts.has(key)) {
+        pickedProducts.delete(key);
+      } else {
+        pickedProducts.add(key);
+        toast("Product marked as picked.");
+      }
+      renderRight();
+      if (!wasAllPicked && areAllSelectedProductsPicked()) {
+        showAllPickedPopup();
+      }
+    };
+  });
 
-      rightContent.querySelectorAll("[data-reset-boxes]").forEach((btn) => {
-        btn.onclick = () => {
-          const key = btn.dataset.resetBoxes;
-          shipmentBoxes.delete(key);
-          toast("Smart Box suggestion restored.");
-          renderRight();
-        };
-      });
+  document.getElementById("clearSelectionBtn").onclick = () => {
+    openClearSelectionModal();
+  };
 
-      rightContent.querySelectorAll("[data-box-select]").forEach((sel) => {
-        sel.onchange = () => {
-          const parts = sel.dataset.boxSelect.split("::");
-          const boxIdx = Number(parts.pop());
-          const key = parts.join("::");
-          const boxes = shipmentBoxes.get(key);
-          if (boxes && boxes[boxIdx]) {
-            boxes[boxIdx].boxId = sel.value;
+  rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
+    btn.onclick = () => {
+      deselectOrder(btn.dataset.remove);
+      renderOrders();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-print-shipment]").forEach((btn) => {
+    btn.onclick = () => {
+      const [orderId, shipmentLabel] = btn.dataset.printShipment.split("::");
+      const order = ORDERS.find((x) => x.id === orderId);
+      if (!order) return;
+      const shipment = getOrderShipments(order).find(
+        (s) => s.label === shipmentLabel
+      );
+      if (!shipment) return;
+      const settings = getShipmentSettings(order, shipment);
+      openPrintConfirmModal(
+        [
+          {
+            orderId: order.id,
+            shipmentLabel: shipment.label,
+            carrier: settings.carrier,
+            warehouse: settings.warehouse,
+            itemCount: shipment.items.reduce((sum, p) => sum + p.qty, 0)
           }
-        };
-      });
+        ],
+        `Printing label for ${orderId} (${shipmentLabel}).`
+      );
+    };
+  });
 
-      rightContent.querySelectorAll("[data-remove-box]").forEach((btn) => {
-        btn.onclick = () => {
-          const parts = btn.dataset.removeBox.split("::");
-          const boxIdx = Number(parts.pop());
-          const key = parts.join("::");
-          const boxes = shipmentBoxes.get(key);
-          if (!boxes || boxes.length <= 1) return;
-          const [removed] = boxes.splice(boxIdx, 1);
-          if (removed && removed.items.length) {
-            removed.items.forEach((it) => {
-              const existing = boxes[0].items.find((x) => x.sku === it.sku);
-              if (existing) {
-                existing.qty += it.qty;
-              } else {
-                boxes[0].items.push({ ...it });
-              }
-            });
-          }
-          renderRight();
-        };
-      });
-
-      rightContent.querySelectorAll("[data-move-item]").forEach((sel) => {
-        sel.onchange = () => {
-          const parts = sel.dataset.moveItem.split("::");
-          const itemIdx = Number(parts.pop());
-          const fromBoxIdx = Number(parts.pop());
-          const key = parts.join("::");
-          const toBoxIdx = Number(sel.value);
-          const boxes = shipmentBoxes.get(key);
-          if (!boxes || fromBoxIdx === toBoxIdx || !boxes[fromBoxIdx] || !boxes[toBoxIdx]) return;
-          const [moved] = boxes[fromBoxIdx].items.splice(itemIdx, 1);
-          if (moved) {
-            const existing = boxes[toBoxIdx].items.find((x) => x.sku === moved.sku);
-            if (existing) {
-              existing.qty += moved.qty;
-            } else {
-              boxes[toBoxIdx].items.push(moved);
-            }
-          }
-          renderRight();
-        };
-      });
-
-      rightContent.querySelectorAll("[data-pick]").forEach((btn) => {
-        btn.onclick = () => {
-          const wasAllPicked = areAllSelectedProductsPicked();
-          const key = btn.dataset.pick;
-          if (pickedProducts.has(key)) {
-            pickedProducts.delete(key);
-          } else {
-            pickedProducts.add(key);
-            toast("Product marked as picked.");
-          }
-          renderRight();
-          if (!wasAllPicked && areAllSelectedProductsPicked()) {
-            showAllPickedPopup();
-          }
-        };
-      });
-
-      document.getElementById("clearSelectionBtn").onclick = () => {
-        openClearSelectionModal();
-      };
-
-      rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
-        btn.onclick = () => {
-          deselectOrder(btn.dataset.remove);
-          renderOrders();
-        };
-      });
-
-      rightContent.querySelectorAll("[data-print-shipment]").forEach((btn) => {
-        btn.onclick = () => {
-          const [orderId, shipmentLabel] = btn.dataset.printShipment.split("::");
-          const order = ORDERS.find((x) => x.id === orderId);
-          if (!order) return;
-          const shipment = getOrderShipments(order).find(
-            (s) => s.label === shipmentLabel
-          );
-          if (!shipment) return;
-          const settings = getShipmentSettings(order, shipment);
-          openPrintConfirmModal(
-            [
-              {
-                orderId: order.id,
-                shipmentLabel: shipment.label,
-                carrier: settings.carrier,
-                warehouse: settings.warehouse,
-                itemCount: shipment.items.reduce((sum, p) => sum + p.qty, 0)
-              }
-            ],
-            `Printing label for ${orderId} (${shipmentLabel}).`
-          );
-        };
-      });
-
-      const printOrdersLabelBtn = document.getElementById("printOrdersLabelBtn");
-      if (printOrdersLabelBtn) {
-        printOrdersLabelBtn.onclick = () => {
-          const entries = [];
-          list.forEach((order) => {
-            getOrderShipments(order).forEach((s) => {
-              const settings = getShipmentSettings(order, s);
-              entries.push({
-                orderId: order.id,
-                shipmentLabel: s.label,
-                carrier: settings.carrier,
-                warehouse: settings.warehouse,
-                itemCount: s.items.reduce((sum, p) => sum + p.qty, 0)
-              });
-            });
+  const printOrdersLabelBtn = document.getElementById("printOrdersLabelBtn");
+  if (printOrdersLabelBtn) {
+    printOrdersLabelBtn.onclick = () => {
+      const entries = [];
+      list.forEach((order) => {
+        getOrderShipments(order).forEach((s) => {
+          const settings = getShipmentSettings(order, s);
+          entries.push({
+            orderId: order.id,
+            shipmentLabel: s.label,
+            carrier: settings.carrier,
+            warehouse: settings.warehouse,
+            itemCount: s.items.reduce((sum, p) => sum + p.qty, 0)
           });
-          openPrintConfirmModal(
-            entries,
-            `Printing labels for ${list.length} order${
-              list.length === 1 ? "" : "s"
-            } (${totalShipmentsCount} shipment${
-              totalShipmentsCount === 1 ? "" : "s"
-            }).`
-          );
-        };
-      }
-    }
+        });
+      });
+      openPrintConfirmModal(
+        entries,
+        `Printing labels for ${list.length} order${list.length === 1 ? "" : "s"
+        } (${totalShipmentsCount} shipment${totalShipmentsCount === 1 ? "" : "s"
+        }).`
+      );
+    };
+  }
+}
 
 function openAllProductsModal() {
-      renderAllProductsModal();
-      allProductsBackdrop.hidden = false;
-      allProductsModal.hidden = false;
-    }
+  renderAllProductsModal();
+  allProductsBackdrop.hidden = false;
+  allProductsModal.hidden = false;
+}
 
 function closeAllProductsModal() {
-      allProductsBackdrop.hidden = true;
-      allProductsModal.hidden = true;
-    }
+  allProductsBackdrop.hidden = true;
+  allProductsModal.hidden = true;
+}
 
 function renderAllProductsModal() {
-      const list = selectedOrders();
-      const groupMap = new Map();
-      let totalUnits = 0;
+  const list = selectedOrders();
+  const groupMap = new Map();
+  let totalUnits = 0;
 
-      list.forEach((o) => {
-        const trayNum = orderNumbers.get(o.id) || 0;
-        const shipments = getOrderShipments(o);
-        shipments.forEach((s) => {
-          s.items.forEach((p) => {
-            const loc = SKU_LOCATIONS[p.sku] || { rack: "A-01", bin: "B-01" };
-            const pickKey = `${o.id}::${s.id}::${p.sku}`;
-            totalUnits += p.qty;
-            if (!groupMap.has(p.sku)) {
-              groupMap.set(p.sku, {
-                sku: p.sku,
-                name: p.name,
-                rack: loc.rack,
-                bin: loc.bin,
-                totalQty: 0,
-                entries: []
-              });
-            }
-            const group = groupMap.get(p.sku);
-            group.totalQty += p.qty;
-            group.entries.push({
-              pickKey,
-              orderId: o.id,
-              trayNum,
-              recipient: o.recipient,
-              shipmentLabel: shipments.length > 1 ? s.label : "",
-              qty: p.qty,
-              isPicked: pickedProducts.has(pickKey)
-            });
+  list.forEach((o) => {
+    const trayNum = orderNumbers.get(o.id) || 0;
+    const shipments = getOrderShipments(o);
+    shipments.forEach((s) => {
+      s.items.forEach((p) => {
+        const loc = SKU_LOCATIONS[p.sku] || { rack: "A-01", bin: "B-01" };
+        const pickKey = `${o.id}::${s.id}::${p.sku}`;
+        totalUnits += p.qty;
+        if (!groupMap.has(p.sku)) {
+          groupMap.set(p.sku, {
+            sku: p.sku,
+            name: p.name,
+            rack: loc.rack,
+            bin: loc.bin,
+            totalQty: 0,
+            entries: []
           });
+        }
+        const group = groupMap.get(p.sku);
+        group.totalQty += p.qty;
+        group.entries.push({
+          pickKey,
+          orderId: o.id,
+          trayNum,
+          recipient: o.recipient,
+          shipmentLabel: shipments.length > 1 ? s.label : "",
+          qty: p.qty,
+          isPicked: pickedProducts.has(pickKey)
         });
       });
+    });
+  });
 
-      const groups = Array.from(groupMap.values()).map((g) => {
-        g.entries.sort((a, b) => a.trayNum - b.trayNum);
-        g.allPicked = g.entries.every((e) => e.isPicked);
-        g.minTray = g.entries[0]?.trayNum || 0;
-        g.firstOrderId = g.entries[0]?.orderId || "";
-        return g;
-      });
+  const groups = Array.from(groupMap.values()).map((g) => {
+    g.entries.sort((a, b) => a.trayNum - b.trayNum);
+    g.allPicked = g.entries.every((e) => e.isPicked);
+    g.minTray = g.entries[0]?.trayNum || 0;
+    g.firstOrderId = g.entries[0]?.orderId || "";
+    return g;
+  });
 
-      const sortMode = allProductsSort.value;
-      groups.sort((a, b) => {
-        if (sortMode === "order-asc") return a.firstOrderId.localeCompare(b.firstOrderId);
-        if (sortMode === "order-desc") return b.firstOrderId.localeCompare(a.firstOrderId);
-        if (sortMode === "product-asc") return a.name.localeCompare(b.name);
-        if (sortMode === "rack-asc") return a.rack.localeCompare(b.rack);
-        return 0;
-      });
+  const sortMode = allProductsSort.value;
+  groups.sort((a, b) => {
+    if (sortMode === "order-asc") return a.firstOrderId.localeCompare(b.firstOrderId);
+    if (sortMode === "order-desc") return b.firstOrderId.localeCompare(a.firstOrderId);
+    if (sortMode === "product-asc") return a.name.localeCompare(b.name);
+    if (sortMode === "rack-asc") return a.rack.localeCompare(b.rack);
+    return 0;
+  });
 
-      allProductsSubtitle.textContent = `${groups.length} unique product${groups.length === 1 ? "" : "s"} (${totalUnits} unit${totalUnits === 1 ? "" : "s"}) across ${list.length} selected order${list.length === 1 ? "" : "s"}`;
-      allProductsCountPill.textContent = `${groups.length} ${groups.length === 1 ? "SKU" : "SKUs"}`;
+  allProductsSubtitle.textContent = `${groups.length} unique product${groups.length === 1 ? "" : "s"} (${totalUnits} unit${totalUnits === 1 ? "" : "s"}) across ${list.length} selected order${list.length === 1 ? "" : "s"}`;
+  allProductsCountPill.textContent = `${groups.length} ${groups.length === 1 ? "SKU" : "SKUs"}`;
 
-      if (!groups.length) {
-        allProductsBody.innerHTML = `<div class="drawer-empty"><strong>No products selected</strong><p>Select one or more orders first.</p></div>`;
-        return;
-      }
+  if (!groups.length) {
+    allProductsBody.innerHTML = `<div class="drawer-empty"><strong>No products selected</strong><p>Select one or more orders first.</p></div>`;
+    return;
+  }
 
-      allProductsBody.innerHTML = `
+  allProductsBody.innerHTML = `
     <table class="modal-products-table">
       <thead>
         <tr>
@@ -1740,8 +1729,8 @@ function renderAllProductsModal() {
       </thead>
       <tbody>
         ${groups
-          .map(
-            (g) => `
+      .map(
+        (g) => `
               <tr>
                 <td>
                   <div class="modal-product-name">${escapeHtml(g.name)}</div>
@@ -1753,8 +1742,8 @@ function renderAllProductsModal() {
                 <td>
                   <div class="modal-tray-list">
                     ${g.entries
-                      .map(
-                        (e) => `
+            .map(
+              (e) => `
                           <div class="modal-tray-item ${e.isPicked ? "is-picked" : ""}">
                             <div class="modal-tray-left">
                               <span class="selected-order-num" title="Place ${e.qty} in Tray ${escapeHtml(e.trayNum)}">
@@ -1767,14 +1756,13 @@ function renderAllProductsModal() {
                             <span class="qty-pill">× ${e.qty}</span>
                           </div>
                         `
-                      )
-                      .join("")}
+            )
+            .join("")}
                   </div>
                 </td>
                 <td>
-                  ${
-                    g.entries.length > 1
-                      ? `<button
+                  ${g.entries.length > 1
+            ? `<button
                           type="button"
                           class="mark-picked-btn ${g.allPicked ? "is-picked" : ""}"
                           data-modal-pick-group="${escapeHtml(g.sku)}"
@@ -1782,7 +1770,7 @@ function renderAllProductsModal() {
                         >
                           ${g.allPicked ? "All picked ✓" : "Pick all"}
                         </button>`
-                      : `<button
+            : `<button
                           type="button"
                           class="mark-picked-btn ${g.entries[0].isPicked ? "is-picked" : ""}"
                           data-modal-pick="${escapeHtml(g.entries[0].pickKey)}"
@@ -1790,81 +1778,81 @@ function renderAllProductsModal() {
                         >
                           ${g.entries[0].isPicked ? "Picked ✓" : "Mark as picked"}
                         </button>`
-                  }
+          }
                 </td>
               </tr>
             `
-          )
-          .join("")}
+      )
+      .join("")}
       </tbody>
     </table>
   `;
 
-      allProductsBody.querySelectorAll("[data-modal-pick]").forEach((btn) => {
-        btn.onclick = () => {
-          const wasAllPicked = areAllSelectedProductsPicked();
-          const key = btn.dataset.modalPick;
-          if (pickedProducts.has(key)) {
-            pickedProducts.delete(key);
-          } else {
-            pickedProducts.add(key);
-            toast("Product marked as picked.");
-          }
-          renderAllProductsModal();
-          renderRight();
-          if (!wasAllPicked && areAllSelectedProductsPicked()) {
-            showAllPickedPopup();
-          }
-        };
-      });
+  allProductsBody.querySelectorAll("[data-modal-pick]").forEach((btn) => {
+    btn.onclick = () => {
+      const wasAllPicked = areAllSelectedProductsPicked();
+      const key = btn.dataset.modalPick;
+      if (pickedProducts.has(key)) {
+        pickedProducts.delete(key);
+      } else {
+        pickedProducts.add(key);
+        toast("Product marked as picked.");
+      }
+      renderAllProductsModal();
+      renderRight();
+      if (!wasAllPicked && areAllSelectedProductsPicked()) {
+        showAllPickedPopup();
+      }
+    };
+  });
 
-      allProductsBody.querySelectorAll("[data-modal-pick-group]").forEach((btn) => {
-        btn.onclick = () => {
-          const wasAllPicked = areAllSelectedProductsPicked();
-          const sku = btn.dataset.modalPickGroup;
-          const group = groupMap.get(sku);
-          if (!group) return;
-          const shouldPickAll = !group.entries.every((e) => pickedProducts.has(e.pickKey));
-          group.entries.forEach((e) => {
-            if (shouldPickAll) {
-              pickedProducts.add(e.pickKey);
-            } else {
-              pickedProducts.delete(e.pickKey);
-            }
-          });
-          if (shouldPickAll) {
-            toast(`${group.name} marked as picked for all trays.`);
-          }
-          renderAllProductsModal();
-          renderRight();
-          if (!wasAllPicked && areAllSelectedProductsPicked()) {
-            showAllPickedPopup();
-          }
-        };
+  allProductsBody.querySelectorAll("[data-modal-pick-group]").forEach((btn) => {
+    btn.onclick = () => {
+      const wasAllPicked = areAllSelectedProductsPicked();
+      const sku = btn.dataset.modalPickGroup;
+      const group = groupMap.get(sku);
+      if (!group) return;
+      const shouldPickAll = !group.entries.every((e) => pickedProducts.has(e.pickKey));
+      group.entries.forEach((e) => {
+        if (shouldPickAll) {
+          pickedProducts.add(e.pickKey);
+        } else {
+          pickedProducts.delete(e.pickKey);
+        }
       });
-    }
+      if (shouldPickAll) {
+        toast(`${group.name} marked as picked for all trays.`);
+      }
+      renderAllProductsModal();
+      renderRight();
+      if (!wasAllPicked && areAllSelectedProductsPicked()) {
+        showAllPickedPopup();
+      }
+    };
+  });
+}
 
 function showPicking() {
-      const list = selectedOrders();
-      if (!list.length) {
-        pickingMode = false;
-        renderRight();
-        return;
-      }
+  const list = selectedOrders();
+  if (!list.length) {
+    pickingMode = false;
+    renderRight();
+    return;
+  }
 
-      const skuMap = new Map();
-      list.forEach((o) =>
-        o.items.forEach((p) => {
-          const existing = skuMap.get(p.sku) || { name: p.name, qty: 0 };
-          existing.qty += p.qty;
-          skuMap.set(p.sku, existing);
-        })
-      );
+  const skuMap = new Map();
+  list.forEach((o) =>
+    o.items.forEach((p) => {
+      const existing = skuMap.get(p.sku) || { name: p.name, qty: 0 };
+      existing.qty += p.qty;
+      skuMap.set(p.sku, existing);
+    })
+  );
 
-      rightTitle.textContent = "Batch Picking";
-      rightSubtitle.textContent = `${list.length} orders · ${totalUnits(list)} units`;
+  rightTitle.textContent = "Batch Picking";
+  rightSubtitle.textContent = `${list.length} orders · ${totalUnits(list)} units`;
 
-      rightContent.innerHTML = `
+  rightContent.innerHTML = `
     <div class="detail-box">
       <div class="detail-head">
         <div>
@@ -1884,8 +1872,8 @@ function showPicking() {
       <div class="detail-products">
         <strong style="font-size:13px">Products to pick</strong>
         ${[...skuMap.entries()]
-          .map(
-            ([sku, p]) => `
+      .map(
+        ([sku, p]) => `
               <div class="product-row">
                 <div>
                   <div class="product-name">${escapeHtml(p.name)}</div>
@@ -1894,8 +1882,8 @@ function showPicking() {
                 <span class="qty-pill">${p.qty} units</span>
               </div>
             `
-          )
-          .join("")}
+      )
+      .join("")}
       </div>
       <div class="drawer-actions-row">
         <button type="button" class="secondary-btn" style="flex:1" id="backToBatchBtn">← Back</button>
@@ -1904,100 +1892,100 @@ function showPicking() {
     </div>
   `;
 
-      const barcodeInput = document.getElementById("barcodeInput");
-      const validateBtn = document.getElementById("validateScanBtn");
+  const barcodeInput = document.getElementById("barcodeInput");
+  const validateBtn = document.getElementById("validateScanBtn");
 
-      validateBtn.onclick = () => {
-        const val = barcodeInput.value.trim();
-        if (!val) {
-          toast("Scan or enter a barcode first.");
-          return;
-        }
-        const match = [...skuMap.keys()].find((s) => s.toLowerCase() === val.toLowerCase());
-        toast(
-          match
-            ? `SKU ${match} validated. Confirm the picked quantity.`
-            : "Barcode not matched. Check the product and try again."
-        );
-        barcodeInput.value = "";
-      };
-
-      barcodeInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") validateBtn.click();
-      });
-
-      document.getElementById("backToBatchBtn").onclick = () => {
-        pickingMode = false;
-        renderRight();
-      };
-
-      document.getElementById("finishPickBtn").onclick = () => {
-        toast("Demo only: picking completion requires scan and quantity confirmation.");
-      };
+  validateBtn.onclick = () => {
+    const val = barcodeInput.value.trim();
+    if (!val) {
+      toast("Scan or enter a barcode first.");
+      return;
     }
+    const match = [...skuMap.keys()].find((s) => s.toLowerCase() === val.toLowerCase());
+    toast(
+      match
+        ? `SKU ${match} validated. Confirm the picked quantity.`
+        : "Barcode not matched. Check the product and try again."
+    );
+    barcodeInput.value = "";
+  };
+
+  barcodeInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") validateBtn.click();
+  });
+
+  document.getElementById("backToBatchBtn").onclick = () => {
+    pickingMode = false;
+    renderRight();
+  };
+
+  document.getElementById("finishPickBtn").onclick = () => {
+    toast("Demo only: picking completion requires scan and quantity confirmation.");
+  };
+}
 
 function syncSelectStyle(selectEl) {
-      selectEl.classList.toggle("has-value", Boolean(selectEl.value));
-    }
+  selectEl.classList.toggle("has-value", Boolean(selectEl.value));
+}
 
 searchInput.addEventListener("input", (event) => {
-      state.search = event.target.value;
-      state.page = 1;
-      renderOrders();
-    });
+  state.search = event.target.value;
+  state.page = 1;
+  renderOrders();
+});
 
-  dateSortFilter.addEventListener("change", (event) => {
-    state.dateSort = event.target.value;
-    state.page = 1;
-    syncSelectStyle(dateSortFilter);
-    renderOrders();
-  });
+dateSortFilter.addEventListener("change", (event) => {
+  state.dateSort = event.target.value;
+  state.page = 1;
+  syncSelectStyle(dateSortFilter);
+  renderOrders();
+});
 
-  clearAllBtn.addEventListener("click", () => {
-    state.search = "";
-    state.channels.clear();
-    state.assignees = new Set(["Me"]);
-    state.dateSort = "asc";
-    state.page = 1;
+clearAllBtn.addEventListener("click", () => {
+  state.search = "";
+  state.channels.clear();
+  state.assignees = new Set(["Me"]);
+  state.dateSort = "asc";
+  state.page = 1;
 
-    searchInput.value = "";
-    dateSortFilter.value = "asc";
-    syncSelectStyle(dateSortFilter);
-    renderChannelFilter();
-    renderAssigneeFilter();
+  searchInput.value = "";
+  dateSortFilter.value = "asc";
+  syncSelectStyle(dateSortFilter);
+  renderChannelFilter();
+  renderAssigneeFilter();
 
-    renderOrders();
-  });
+  renderOrders();
+});
 
-  selectAllBtn.addEventListener("click", () => {
-    const filtered = getFilteredOrders();
-    const allSelected =
-      filtered.length > 0 &&
-      filtered.every((o) => selected.has(o.id));
-    filtered.forEach((o) => {
-      if (allSelected) {
-        deselectOrder(o.id);
-      } else {
-        selectOrder(o.id);
-      }
-    });
-    pickingMode = false;
-    renderOrders();
-  });
-
-  function renderChannelFilter() {
-    const count = state.channels.size;
-    if (count === 0) {
-      channelFilterLabel.textContent = "Sales channel";
-    } else if (count === 1) {
-      channelFilterLabel.textContent = [...state.channels][0];
+selectAllBtn.addEventListener("click", () => {
+  const filtered = getFilteredOrders();
+  const allSelected =
+    filtered.length > 0 &&
+    filtered.every((o) => selected.has(o.id));
+  filtered.forEach((o) => {
+    if (allSelected) {
+      deselectOrder(o.id);
     } else {
-      channelFilterLabel.textContent = `Sales channel (${count})`;
+      selectOrder(o.id);
     }
-    channelFilterBtn.classList.toggle("has-value", count > 0);
+  });
+  pickingMode = false;
+  renderOrders();
+});
 
-    channelCheckboxes.innerHTML = CHANNEL_OPTIONS.map(
-      (name) => `
+function renderChannelFilter() {
+  const count = state.channels.size;
+  if (count === 0) {
+    channelFilterLabel.textContent = "Sales channel";
+  } else if (count === 1) {
+    channelFilterLabel.textContent = [...state.channels][0];
+  } else {
+    channelFilterLabel.textContent = `Sales channel (${count})`;
+  }
+  channelFilterBtn.classList.toggle("has-value", count > 0);
+
+  channelCheckboxes.innerHTML = CHANNEL_OPTIONS.map(
+    (name) => `
       <label class="multi-select-option">
         <input
           type="checkbox"
@@ -2008,46 +1996,46 @@ searchInput.addEventListener("input", (event) => {
         <span>${escapeHtml(name)}</span>
       </label>
     `
-    ).join("");
+  ).join("");
 
-    channelCheckboxes.querySelectorAll("[data-channel-filter]").forEach((cb) => {
-      cb.addEventListener("change", () => {
-        if (cb.checked) {
-          state.channels.add(cb.dataset.channelFilter);
-        } else {
-          state.channels.delete(cb.dataset.channelFilter);
-        }
-        state.page = 1;
-        renderChannelFilter();
-        renderOrders();
-      });
+  channelCheckboxes.querySelectorAll("[data-channel-filter]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) {
+        state.channels.add(cb.dataset.channelFilter);
+      } else {
+        state.channels.delete(cb.dataset.channelFilter);
+      }
+      state.page = 1;
+      renderChannelFilter();
+      renderOrders();
     });
-  }
-
-  channelFilterBtn.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const isOpen = !channelFilterMenu.hidden;
-    channelFilterMenu.hidden = isOpen;
-    channelFilterBtn.setAttribute("aria-expanded", String(!isOpen));
-    if (!isOpen) {
-      assigneeFilterMenu.hidden = true;
-      assigneeFilterBtn.setAttribute("aria-expanded", "false");
-    }
   });
+}
 
-  function renderAssigneeFilter() {
-    const count = state.assignees.size;
-    if (count === 0) {
-      assigneeFilterLabel.textContent = "Assignee";
-    } else if (count === 1) {
-      assigneeFilterLabel.textContent = [...state.assignees][0];
-    } else {
-      assigneeFilterLabel.textContent = `Assignee (${count})`;
-    }
-    assigneeFilterBtn.classList.toggle("has-value", count > 0);
+channelFilterBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const isOpen = !channelFilterMenu.hidden;
+  channelFilterMenu.hidden = isOpen;
+  channelFilterBtn.setAttribute("aria-expanded", String(!isOpen));
+  if (!isOpen) {
+    assigneeFilterMenu.hidden = true;
+    assigneeFilterBtn.setAttribute("aria-expanded", "false");
+  }
+});
 
-    assigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
-      (name) => `
+function renderAssigneeFilter() {
+  const count = state.assignees.size;
+  if (count === 0) {
+    assigneeFilterLabel.textContent = "Assignee";
+  } else if (count === 1) {
+    assigneeFilterLabel.textContent = [...state.assignees][0];
+  } else {
+    assigneeFilterLabel.textContent = `Assignee (${count})`;
+  }
+  assigneeFilterBtn.classList.toggle("has-value", count > 0);
+
+  assigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
+    (name) => `
       <label class="multi-select-option">
         <input
           type="checkbox"
@@ -2058,70 +2046,70 @@ searchInput.addEventListener("input", (event) => {
         <span>${escapeHtml(name)}</span>
       </label>
     `
-    ).join("");
+  ).join("");
 
-    assigneeCheckboxes.querySelectorAll("[data-assignee-filter]").forEach((cb) => {
-      cb.addEventListener("change", () => {
-        if (cb.checked) {
-          state.assignees.add(cb.dataset.assigneeFilter);
-        } else {
-          state.assignees.delete(cb.dataset.assigneeFilter);
-        }
-        state.page = 1;
-        renderAssigneeFilter();
-        renderOrders();
-      });
+  assigneeCheckboxes.querySelectorAll("[data-assignee-filter]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) {
+        state.assignees.add(cb.dataset.assigneeFilter);
+      } else {
+        state.assignees.delete(cb.dataset.assigneeFilter);
+      }
+      state.page = 1;
+      renderAssigneeFilter();
+      renderOrders();
     });
+  });
+}
+
+assigneeFilterBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const isOpen = !assigneeFilterMenu.hidden;
+  assigneeFilterMenu.hidden = isOpen;
+  assigneeFilterBtn.setAttribute("aria-expanded", String(!isOpen));
+  if (!isOpen) {
+    channelFilterMenu.hidden = true;
+    channelFilterBtn.setAttribute("aria-expanded", "false");
   }
+});
 
-  assigneeFilterBtn.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const isOpen = !assigneeFilterMenu.hidden;
-    assigneeFilterMenu.hidden = isOpen;
-    assigneeFilterBtn.setAttribute("aria-expanded", String(!isOpen));
-    if (!isOpen) {
-      channelFilterMenu.hidden = true;
-      channelFilterBtn.setAttribute("aria-expanded", "false");
-    }
-  });
+document.addEventListener("click", (event) => {
+  if (!channelFilterWrap.contains(event.target)) {
+    channelFilterMenu.hidden = true;
+    channelFilterBtn.setAttribute("aria-expanded", "false");
+  }
+  if (!assigneeFilterWrap.contains(event.target)) {
+    assigneeFilterMenu.hidden = true;
+    assigneeFilterBtn.setAttribute("aria-expanded", "false");
+  }
+});
 
-  document.addEventListener("click", (event) => {
-    if (!channelFilterWrap.contains(event.target)) {
-      channelFilterMenu.hidden = true;
-      channelFilterBtn.setAttribute("aria-expanded", "false");
-    }
-    if (!assigneeFilterWrap.contains(event.target)) {
-      assigneeFilterMenu.hidden = true;
-      assigneeFilterBtn.setAttribute("aria-expanded", "false");
-    }
-  });
-
-  closeOrderDetailBtn.addEventListener("click", closeOrderDetail);
-  orderDetailBackdrop.addEventListener("click", closeOrderDetail);
-  detailPrevBtn.addEventListener("click", () => {
-    const navList = getDetailNavList();
-    const idx = navList.findIndex((x) => x.id === activeView);
-    if (idx > 0) {
-      activeView = navList[idx - 1].id;
-      renderOrderDetail();
-    }
-  });
-  detailNextBtn.addEventListener("click", () => {
-    const navList = getDetailNavList();
-    if (!navList.length) return;
-    const idx = navList.findIndex((x) => x.id === activeView);
-    if (idx === -1) {
-      activeView = navList[0].id;
-      renderOrderDetail();
-    } else if (idx < navList.length - 1) {
-      activeView = navList[idx + 1].id;
-      renderOrderDetail();
-    }
-  });
-  closeAllProductsBtn.addEventListener("click", closeAllProductsModal);
-  closeAllProductsFooterBtn.addEventListener("click", closeAllProductsModal);
-  allProductsBackdrop.addEventListener("click", closeAllProductsModal);
-  allProductsSort.addEventListener("change", renderAllProductsModal);
+closeOrderDetailBtn.addEventListener("click", closeOrderDetail);
+orderDetailBackdrop.addEventListener("click", closeOrderDetail);
+detailPrevBtn.addEventListener("click", () => {
+  const navList = getDetailNavList();
+  const idx = navList.findIndex((x) => x.id === activeView);
+  if (idx > 0) {
+    activeView = navList[idx - 1].id;
+    renderOrderDetail();
+  }
+});
+detailNextBtn.addEventListener("click", () => {
+  const navList = getDetailNavList();
+  if (!navList.length) return;
+  const idx = navList.findIndex((x) => x.id === activeView);
+  if (idx === -1) {
+    activeView = navList[0].id;
+    renderOrderDetail();
+  } else if (idx < navList.length - 1) {
+    activeView = navList[idx + 1].id;
+    renderOrderDetail();
+  }
+});
+closeAllProductsBtn.addEventListener("click", closeAllProductsModal);
+closeAllProductsFooterBtn.addEventListener("click", closeAllProductsModal);
+allProductsBackdrop.addEventListener("click", closeAllProductsModal);
+allProductsSort.addEventListener("change", renderAllProductsModal);
 
 function updatePrintConfirmState() {
   const checkboxes = printConfirmBody.querySelectorAll("[data-print-idx]");
@@ -2137,9 +2125,8 @@ function updatePrintConfirmState() {
   });
 
   const total = pendingPrintEntries.length;
-  printConfirmSubtitle.textContent = `${checkedCount} of ${total} shipment${
-    total === 1 ? "" : "s"
-  } selected to print`;
+  printConfirmSubtitle.textContent = `${checkedCount} of ${total} shipment${total === 1 ? "" : "s"
+    } selected to print`;
   confirmPrintBtn.disabled = checkedCount === 0;
 }
 
@@ -2153,8 +2140,8 @@ function openPrintConfirmModal(entries, successMessage) {
     </p>
     <div class="print-confirm-list">
       ${entries
-        .map(
-          (e, idx) => `
+      .map(
+        (e, idx) => `
             <div class="print-confirm-item">
               <div class="print-confirm-item-info">
                 <div class="print-confirm-item-top">
@@ -2171,8 +2158,8 @@ function openPrintConfirmModal(entries, successMessage) {
               </label>
             </div>
           `
-        )
-        .join("")}
+      )
+      .join("")}
     </div>
   `;
 
@@ -2219,7 +2206,25 @@ function showPrintingStatusPopup(msg, orderIds = []) {
   pendingPrintedOrderIds = [...orderIds];
 
   printingStatusIcon.className = "printing-status-icon is-loading";
-  printingStatusIcon.innerHTML = `<span class="printing-spinner"></span>`;
+  printingStatusIcon.innerHTML = `
+    <div class="print-queue-anim" aria-hidden="true">
+      <div class="print-queue-track">
+        <span class="print-queue-label label-1"></span>
+        <span class="print-queue-label label-2"></span>
+        <span class="print-queue-label label-3"></span>
+      </div>
+      <div class="print-queue-printer">
+        <svg width="34" height="34" viewBox="0 0 32 32" fill="none">
+          <rect x="8" y="3" width="16" height="7" rx="1.5" fill="#ffffff" stroke="#2a79d2" stroke-width="1.8" />
+          <rect x="4" y="10" width="24" height="12" rx="3" fill="#e8f1fa" stroke="#2a79d2" stroke-width="1.8" />
+          <circle class="printer-led" cx="23" cy="14" r="1.5" fill="#2a79d2" />
+          <rect x="9" y="18" width="14" height="10" rx="1.5" fill="#ffffff" stroke="#2a79d2" stroke-width="1.8" />
+          <line x1="12" y1="21.5" x2="20" y2="21.5" stroke="#60a5fa" stroke-width="1.5" stroke-linecap="round" />
+          <line x1="12" y1="24.5" x2="17" y2="24.5" stroke="#93c5fd" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+      </div>
+    </div>
+  `;
   printingStatusTitle.textContent = "Sending to printer...";
   printingStatusText.textContent = msg;
 
@@ -2228,7 +2233,7 @@ function showPrintingStatusPopup(msg, orderIds = []) {
 
   printingStepTimer = setTimeout(() => {
     printingStatusIcon.className = "printing-status-icon is-done";
-    printingStatusIcon.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`;
+    printingStatusIcon.innerHTML = `<svg class="printing-check-svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline class="printing-check-path" points="20 6 9 17 4 12" /></svg>`;
     printingStatusTitle.textContent = "Print Request Sent";
   }, 1100);
 
@@ -2291,9 +2296,8 @@ allPickedBackdrop.addEventListener("click", closeAllPickedPopup);
 function openClearSelectionModal() {
   const count = selected.size;
   if (!count) return;
-  clearSelectionText.textContent = `This will remove ${count} selected order${
-    count === 1 ? "" : "s"
-  } from your batch and clear their tray numbers, picked items, and carrier selections.`;
+  clearSelectionText.textContent = `This will remove ${count} selected order${count === 1 ? "" : "s"
+    } from your batch and clear their tray numbers, picked items, and carrier selections.`;
   clearSelectionBackdrop.hidden = false;
   clearSelectionModal.hidden = false;
 }
@@ -2326,13 +2330,11 @@ confirmPrintBtn.addEventListener("click", () => {
 
   const msg =
     skippedCount > 0
-      ? `Printing labels for ${printedCount} shipment${
-          printedCount === 1 ? "" : "s"
-        } (${skippedCount} skipped).`
+      ? `Printing labels for ${printedCount} shipment${printedCount === 1 ? "" : "s"
+      } (${skippedCount} skipped).`
       : pendingPrintMessage ||
-        `Printing labels for ${printedCount} shipment${
-          printedCount === 1 ? "" : "s"
-        }.`;
+      `Printing labels for ${printedCount} shipment${printedCount === 1 ? "" : "s"
+      }.`;
 
   const printedOrderIds = [
     ...new Set(
@@ -2376,174 +2378,174 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-  mobileSelectedFab.addEventListener("click", () => {
-    pickingMode = false;
-    document.body.classList.add("show-details");
-    renderRight();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+mobileSelectedFab.addEventListener("click", () => {
+  pickingMode = false;
+  document.body.classList.add("show-details");
+  renderRight();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 
-  mobileBackBtn.addEventListener("click", () => {
-    activeView = null;
-    document.body.classList.remove("show-details");
-    renderRight();
-  });
+mobileBackBtn.addEventListener("click", () => {
+  activeView = null;
+  document.body.classList.remove("show-details");
+  renderRight();
+});
 
-  pageNumbers.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-page]");
-    if (!btn) return;
-    state.page = Number(btn.dataset.page);
+pageNumbers.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-page]");
+  if (!btn) return;
+  state.page = Number(btn.dataset.page);
+  renderOrders();
+});
+
+prevPageBtn.addEventListener("click", () => {
+  if (state.page > 1) {
+    state.page -= 1;
     renderOrders();
-  });
+  }
+});
 
-  prevPageBtn.addEventListener("click", () => {
-    if (state.page > 1) {
-      state.page -= 1;
-      renderOrders();
-    }
-  });
-
-  nextPageBtn.addEventListener("click", () => {
-    const totalPages = Math.max(1, Math.ceil(getFilteredOrders().length / state.perPage));
-    if (state.page < totalPages) {
-      state.page += 1;
-      renderOrders();
-    }
-  });
-
-  perPageSelect.addEventListener("change", (event) => {
-    state.perPage = Number(event.target.value);
-    state.page = 1;
+nextPageBtn.addEventListener("click", () => {
+  const totalPages = Math.max(1, Math.ceil(getFilteredOrders().length / state.perPage));
+  if (state.page < totalPages) {
+    state.page += 1;
     renderOrders();
+  }
+});
+
+perPageSelect.addEventListener("change", (event) => {
+  state.perPage = Number(event.target.value);
+  state.page = 1;
+  renderOrders();
+});
+
+bulkAssignBtn.addEventListener("click", () => {
+  if (selected.size === 0) return;
+  openAssignModal([...selected]);
+});
+
+function openAssignModal(target) {
+  assignTargetOrderIds = Array.isArray(target) ? target : [target];
+  const isBulk = assignTargetOrderIds.length > 1;
+  const current = isBulk ? "Me" : getOrderAssignee(assignTargetOrderIds[0]);
+  assignModalSubtitle.textContent = isBulk
+    ? `Assigning ${assignTargetOrderIds.length} selected orders`
+    : `Order ${assignTargetOrderIds[0]}`;
+  assignSelect.innerHTML = ASSIGNEE_OPTIONS.map(
+    (name) =>
+      `<option value="${escapeHtml(name)}" ${name === current ? "selected" : ""
+      }>${escapeHtml(name)}</option>`
+  ).join("");
+  assignBackdrop.hidden = false;
+  assignModal.hidden = false;
+}
+
+function closeAssignModal() {
+  assignTargetOrderIds = [];
+  assignBackdrop.hidden = true;
+  assignModal.hidden = true;
+}
+
+closeAssignModalBtn.addEventListener("click", closeAssignModal);
+cancelAssignBtn.addEventListener("click", closeAssignModal);
+assignBackdrop.addEventListener("click", closeAssignModal);
+saveAssignBtn.addEventListener("click", () => {
+  if (!assignTargetOrderIds.length) return;
+  const nextAssignee = assignSelect.value;
+  assignTargetOrderIds.forEach((orderId) => {
+    orderAssignees.set(orderId, nextAssignee);
+  });
+  const msg =
+    assignTargetOrderIds.length === 1
+      ? `Order ${assignTargetOrderIds[0]} assigned to ${nextAssignee}.`
+      : `${assignTargetOrderIds.length} orders assigned to ${nextAssignee}.`;
+  toast(msg);
+  closeAssignModal();
+  renderOrders();
+  if (activeView) renderOrderDetail();
+});
+
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function initFulfilledDateRange() {
+  const todayIso = getTodayIsoDate();
+  const weekAgo = new Date();
+  weekAgo.setDate(weekAgo.getDate() - 6);
+  const weekAgoIso = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, "0")}-${String(weekAgo.getDate()).padStart(2, "0")}`;
+
+  fulfilledStartDate.max = todayIso;
+  fulfilledEndDate.max = todayIso;
+  fulfilledStartDate.value = weekAgoIso;
+  fulfilledEndDate.value = todayIso;
+}
+
+function updateFulfilledCount() {
+  const key = fulfilledDateFilter.value;
+  const isCustom = key === "custom";
+  fulfilledDateRange.hidden = !isCustom;
+
+  if (!isCustom) {
+    fulfilledCount.textContent = FULFILLED_BY_DATE[key] ?? 15;
+    return;
+  }
+
+  const todayIso = getTodayIsoDate();
+  let start = fulfilledStartDate.value || todayIso;
+  let end = fulfilledEndDate.value || todayIso;
+
+  if (start > todayIso) start = todayIso;
+  if (end > todayIso) end = todayIso;
+  if (start > end) end = start;
+
+  fulfilledStartDate.value = start;
+  fulfilledEndDate.value = end;
+
+  if (start === todayIso && end === todayIso) {
+    fulfilledCount.textContent = 15;
+    return;
+  }
+
+  const diffDays =
+    Math.round((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)) + 1;
+  fulfilledCount.textContent = Math.max(1, diffDays * 14 + 1);
+}
+
+fulfilledDateFilter.addEventListener("change", updateFulfilledCount);
+fulfilledStartDate.addEventListener("change", updateFulfilledCount);
+fulfilledEndDate.addEventListener("change", updateFulfilledCount);
+
+initFulfilledDateRange();
+function updateMobileFilterUI() {
+  const chips = [];
+  state.channels.forEach((name) => {
+    chips.push({ type: "channel", value: name, label: `Channel: ${name}` });
+  });
+  if (state.dateSort === "desc") {
+    chips.push({ type: "dateSort", label: "Date: Newest first" });
+  }
+  state.assignees.forEach((name) => {
+    chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
   });
 
-  bulkAssignBtn.addEventListener("click", () => {
-    if (selected.size === 0) return;
-    openAssignModal([...selected]);
-  });
+  mobileFilterCount.textContent = chips.length;
+  mobileFilterCount.hidden = chips.length === 0;
 
-  function openAssignModal(target) {
-    assignTargetOrderIds = Array.isArray(target) ? target : [target];
-    const isBulk = assignTargetOrderIds.length > 1;
-    const current = isBulk ? "Me" : getOrderAssignee(assignTargetOrderIds[0]);
-    assignModalSubtitle.textContent = isBulk
-      ? `Assigning ${assignTargetOrderIds.length} selected orders`
-      : `Order ${assignTargetOrderIds[0]}`;
-    assignSelect.innerHTML = ASSIGNEE_OPTIONS.map(
-      (name) =>
-        `<option value="${escapeHtml(name)}" ${name === current ? "selected" : ""
-        }>${escapeHtml(name)}</option>`
-    ).join("");
-    assignBackdrop.hidden = false;
-    assignModal.hidden = false;
+  if (!chips.length) {
+    activeFilterChips.hidden = true;
+    activeFilterChips.innerHTML = "";
+    return;
   }
 
-  function closeAssignModal() {
-    assignTargetOrderIds = [];
-    assignBackdrop.hidden = true;
-    assignModal.hidden = true;
-  }
-
-  closeAssignModalBtn.addEventListener("click", closeAssignModal);
-  cancelAssignBtn.addEventListener("click", closeAssignModal);
-  assignBackdrop.addEventListener("click", closeAssignModal);
-  saveAssignBtn.addEventListener("click", () => {
-    if (!assignTargetOrderIds.length) return;
-    const nextAssignee = assignSelect.value;
-    assignTargetOrderIds.forEach((orderId) => {
-      orderAssignees.set(orderId, nextAssignee);
-    });
-    const msg =
-      assignTargetOrderIds.length === 1
-        ? `Order ${assignTargetOrderIds[0]} assigned to ${nextAssignee}.`
-        : `${assignTargetOrderIds.length} orders assigned to ${nextAssignee}.`;
-    toast(msg);
-    closeAssignModal();
-    renderOrders();
-    if (activeView) renderOrderDetail();
-  });
-
-  function getTodayIsoDate() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const d = String(now.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-
-  function initFulfilledDateRange() {
-    const todayIso = getTodayIsoDate();
-    const weekAgo = new Date();
-    weekAgo.setDate(weekAgo.getDate() - 6);
-    const weekAgoIso = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, "0")}-${String(weekAgo.getDate()).padStart(2, "0")}`;
-
-    fulfilledStartDate.max = todayIso;
-    fulfilledEndDate.max = todayIso;
-    fulfilledStartDate.value = weekAgoIso;
-    fulfilledEndDate.value = todayIso;
-  }
-
-  function updateFulfilledCount() {
-    const key = fulfilledDateFilter.value;
-    const isCustom = key === "custom";
-    fulfilledDateRange.hidden = !isCustom;
-
-    if (!isCustom) {
-      fulfilledCount.textContent = FULFILLED_BY_DATE[key] ?? 15;
-      return;
-    }
-
-    const todayIso = getTodayIsoDate();
-    let start = fulfilledStartDate.value || todayIso;
-    let end = fulfilledEndDate.value || todayIso;
-
-    if (start > todayIso) start = todayIso;
-    if (end > todayIso) end = todayIso;
-    if (start > end) end = start;
-
-    fulfilledStartDate.value = start;
-    fulfilledEndDate.value = end;
-
-    if (start === todayIso && end === todayIso) {
-      fulfilledCount.textContent = 15;
-      return;
-    }
-
-    const diffDays =
-      Math.round((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24)) + 1;
-    fulfilledCount.textContent = Math.max(1, diffDays * 14 + 1);
-  }
-
-  fulfilledDateFilter.addEventListener("change", updateFulfilledCount);
-  fulfilledStartDate.addEventListener("change", updateFulfilledCount);
-  fulfilledEndDate.addEventListener("change", updateFulfilledCount);
-
-  initFulfilledDateRange();
-  function updateMobileFilterUI() {
-    const chips = [];
-    state.channels.forEach((name) => {
-      chips.push({ type: "channel", value: name, label: `Channel: ${name}` });
-    });
-    if (state.dateSort === "desc") {
-      chips.push({ type: "dateSort", label: "Date: Newest first" });
-    }
-    state.assignees.forEach((name) => {
-      chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
-    });
-
-    mobileFilterCount.textContent = chips.length;
-    mobileFilterCount.hidden = chips.length === 0;
-
-    if (!chips.length) {
-      activeFilterChips.hidden = true;
-      activeFilterChips.innerHTML = "";
-      return;
-    }
-
-    activeFilterChips.hidden = false;
-    activeFilterChips.innerHTML = chips
-      .map(
-        (c) => `
+  activeFilterChips.hidden = false;
+  activeFilterChips.innerHTML = chips
+    .map(
+      (c) => `
         <button
           type="button"
           class="filter-chip"
@@ -2555,33 +2557,33 @@ document.addEventListener("keydown", (event) => {
           <span aria-hidden="true">&times;</span>
         </button>
       `
-      )
-      .join("");
+    )
+    .join("");
 
-    activeFilterChips.querySelectorAll(".filter-chip").forEach((chip) => {
-      chip.onclick = () => {
-        const type = chip.dataset.chipType;
-        const val = chip.dataset.chipValue;
-        if (type === "channel") {
-          state.channels.delete(val);
-          renderChannelFilter();
-        } else if (type === "dateSort") {
-          state.dateSort = "asc";
-          dateSortFilter.value = "asc";
-          syncSelectStyle(dateSortFilter);
-        } else if (type === "assignee") {
-          state.assignees.delete(val);
-          renderAssigneeFilter();
-        }
-        state.page = 1;
-        renderOrders();
-      };
-    });
-  }
+  activeFilterChips.querySelectorAll(".filter-chip").forEach((chip) => {
+    chip.onclick = () => {
+      const type = chip.dataset.chipType;
+      const val = chip.dataset.chipValue;
+      if (type === "channel") {
+        state.channels.delete(val);
+        renderChannelFilter();
+      } else if (type === "dateSort") {
+        state.dateSort = "asc";
+        dateSortFilter.value = "asc";
+        syncSelectStyle(dateSortFilter);
+      } else if (type === "assignee") {
+        state.assignees.delete(val);
+        renderAssigneeFilter();
+      }
+      state.page = 1;
+      renderOrders();
+    };
+  });
+}
 
-  function openMobileFilterModal() {
-    mobileChannelCheckboxes.innerHTML = CHANNEL_OPTIONS.map(
-      (name) => `
+function openMobileFilterModal() {
+  mobileChannelCheckboxes.innerHTML = CHANNEL_OPTIONS.map(
+    (name) => `
       <label class="multi-select-option">
         <input
           type="checkbox"
@@ -2592,10 +2594,10 @@ document.addEventListener("keydown", (event) => {
         <span>${escapeHtml(name)}</span>
       </label>
     `
-    ).join("");
-    mobileDateSortFilter.value = state.dateSort;
-    mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
-      (name) => `
+  ).join("");
+  mobileDateSortFilter.value = state.dateSort;
+  mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
+    (name) => `
       <label class="multi-select-option">
         <input
           type="checkbox"
@@ -2606,60 +2608,60 @@ document.addEventListener("keydown", (event) => {
         <span>${escapeHtml(name)}</span>
       </label>
     `
-    ).join("");
-    mobileFilterBackdrop.hidden = false;
-    mobileFilterModal.hidden = false;
-  }
+  ).join("");
+  mobileFilterBackdrop.hidden = false;
+  mobileFilterModal.hidden = false;
+}
 
-  function closeMobileFilterModal() {
-    mobileFilterBackdrop.hidden = true;
-    mobileFilterModal.hidden = true;
-  }
+function closeMobileFilterModal() {
+  mobileFilterBackdrop.hidden = true;
+  mobileFilterModal.hidden = true;
+}
 
-  mobileFiltersBtn.addEventListener("click", openMobileFilterModal);
-  closeMobileFilterBtn.addEventListener("click", closeMobileFilterModal);
-  mobileFilterBackdrop.addEventListener("click", closeMobileFilterModal);
+mobileFiltersBtn.addEventListener("click", openMobileFilterModal);
+closeMobileFilterBtn.addEventListener("click", closeMobileFilterModal);
+mobileFilterBackdrop.addEventListener("click", closeMobileFilterModal);
 
-  mobileFilterClearBtn.addEventListener("click", () => {
-    mobileChannelCheckboxes
-      .querySelectorAll("[data-mobile-channel]")
-      .forEach((cb) => {
-        cb.checked = false;
-      });
-    mobileDateSortFilter.value = "asc";
-    mobileAssigneeCheckboxes
-      .querySelectorAll("[data-mobile-assignee]")
-      .forEach((cb) => {
-        cb.checked = cb.value === "Me";
-      });
-  });
+mobileFilterClearBtn.addEventListener("click", () => {
+  mobileChannelCheckboxes
+    .querySelectorAll("[data-mobile-channel]")
+    .forEach((cb) => {
+      cb.checked = false;
+    });
+  mobileDateSortFilter.value = "asc";
+  mobileAssigneeCheckboxes
+    .querySelectorAll("[data-mobile-assignee]")
+    .forEach((cb) => {
+      cb.checked = cb.value === "Me";
+    });
+});
 
-  mobileFilterApplyBtn.addEventListener("click", () => {
-    state.channels.clear();
-    mobileChannelCheckboxes
-      .querySelectorAll("[data-mobile-channel]:checked")
-      .forEach((cb) => {
-        state.channels.add(cb.value);
-      });
-    state.dateSort = mobileDateSortFilter.value;
-    state.assignees.clear();
-    mobileAssigneeCheckboxes
-      .querySelectorAll("[data-mobile-assignee]:checked")
-      .forEach((cb) => {
-        state.assignees.add(cb.value);
-      });
-    state.page = 1;
+mobileFilterApplyBtn.addEventListener("click", () => {
+  state.channels.clear();
+  mobileChannelCheckboxes
+    .querySelectorAll("[data-mobile-channel]:checked")
+    .forEach((cb) => {
+      state.channels.add(cb.value);
+    });
+  state.dateSort = mobileDateSortFilter.value;
+  state.assignees.clear();
+  mobileAssigneeCheckboxes
+    .querySelectorAll("[data-mobile-assignee]:checked")
+    .forEach((cb) => {
+      state.assignees.add(cb.value);
+    });
+  state.page = 1;
 
-    dateSortFilter.value = state.dateSort;
-    syncSelectStyle(dateSortFilter);
-    renderChannelFilter();
-    renderAssigneeFilter();
+  dateSortFilter.value = state.dateSort;
+  syncSelectStyle(dateSortFilter);
+  renderChannelFilter();
+  renderAssigneeFilter();
 
-    closeMobileFilterModal();
-    renderOrders();
-  });
+  closeMobileFilterModal();
+  renderOrders();
+});
 
-  const VIEW_LABELS = {
+const VIEW_LABELS = {
   ready: "New Orders",
   shipped: "Shipped Orders",
   "on-hold": "On Hold Orders",
@@ -2688,7 +2690,7 @@ sideMenuNav.querySelectorAll("[data-order-view]").forEach((btn) => {
   });
 });
 
-  updateFulfilledCount();
-  renderChannelFilter();
-  renderAssigneeFilter();
-  renderOrders();
+updateFulfilledCount();
+renderChannelFilter();
+renderAssigneeFilter();
+renderOrders();
