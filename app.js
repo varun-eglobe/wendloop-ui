@@ -570,6 +570,7 @@ let printingStepTimer = null;
 let printingCloseTimer = null;
 let pendingPrintMessage = "";
 let pendingPrintEntries = [];
+let pendingPrintedOrderIds = [];
 const orderList = document.getElementById("orderList");
 const emptyState = document.getElementById("emptyState");
 const pageNumbers = document.getElementById("pageNumbers");
@@ -2191,11 +2192,26 @@ function closePrintingStatusPopup() {
   clearTimeout(printingCloseTimer);
   printingStatusBackdrop.hidden = true;
   printingStatusModal.hidden = true;
+
+  if (pendingPrintedOrderIds.length) {
+    const idsToClear = new Set(pendingPrintedOrderIds);
+    pendingPrintedOrderIds = [];
+    idsToClear.forEach((orderId) => {
+      deselectOrder(orderId);
+    });
+    for (let i = ORDERS.length - 1; i >= 0; i -= 1) {
+      if (idsToClear.has(ORDERS[i].id)) {
+        ORDERS.splice(i, 1);
+      }
+    }
+    renderOrders();
+  }
 }
 
-function showPrintingStatusPopup(msg) {
+function showPrintingStatusPopup(msg, orderIds = []) {
   clearTimeout(printingStepTimer);
   clearTimeout(printingCloseTimer);
+  pendingPrintedOrderIds = [...orderIds];
 
   printingStatusIcon.className = "printing-status-icon is-loading";
   printingStatusIcon.innerHTML = `<span class="printing-spinner"></span>`;
@@ -2289,8 +2305,16 @@ confirmPrintBtn.addEventListener("click", () => {
           printedCount === 1 ? "" : "s"
         }.`;
 
+  const printedOrderIds = [
+    ...new Set(
+      checkedBoxes
+        .map((cb) => pendingPrintEntries[Number(cb.dataset.printIdx)]?.orderId)
+        .filter(Boolean)
+    )
+  ];
+
   closePrintConfirmModal();
-  showPrintingStatusPopup(msg);
+  showPrintingStatusPopup(msg, printedOrderIds);
 });
 
 document.addEventListener("keydown", (event) => {

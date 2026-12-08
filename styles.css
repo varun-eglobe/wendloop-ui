@@ -913,6 +913,10 @@ select {
   border-color: #d0cece;
 }
 
+.mobile-back-btn {
+  display: none;
+}
+
 .toolbar-link-btn {
   border: none;
   background: transparent;
