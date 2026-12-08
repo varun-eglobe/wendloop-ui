@@ -1272,7 +1272,7 @@ select {
     height: 48px;
     padding: 0 18px;
     border: none;
-    border-radius: 9999px;
+    border-radius: 8px;
     background-color: var(--brand-blue);
     color: var(--bg-white);
     font-size: 14px;
@@ -1631,6 +1631,34 @@ select {
   .selected-card.is-focused {
     inset: 0;
     border-radius: 0;
+    border: none;
+    border-left: none;
+  }
+
+  .selected-card.is-focused .selected-card-head {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .selected-card.is-focused .selected-card-head-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .selected-card.is-focused .focus-expand-btn {
+    margin-left: auto;
+  }
+
+  .selected-card.is-focused .focus-nav-group {
+    width: 100%;
+    margin-left: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-table);
+    justify-content: space-between;
+    order: 10;
   }
 }
 
@@ -3007,6 +3035,7 @@ select {
     opacity: 0;
     transform: translate(-50%, -44%) scale(0.84);
   }
+
   100% {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
@@ -3066,9 +3095,11 @@ select {
     opacity: 1;
     transform: translate(0, 0) rotate(0deg) scale(0.6);
   }
+
   25% {
     opacity: 1;
   }
+
   100% {
     opacity: 0;
     transform: translate(var(--tx, 0px), var(--ty, -120px)) rotate(var(--rot, 360deg)) scale(1);
@@ -3256,6 +3287,8 @@ select {
 
   .selected-card-head-actions {
     margin-left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
   }
 
