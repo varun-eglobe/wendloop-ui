@@ -1080,7 +1080,7 @@ function renderRight() {
     </div>
     <div class="selected-list">
       ${list
-          .map((o) => {
+          .map((o, orderIdx) => {
             const shipments = getOrderShipments(o);
             const hasMultipleShipments = shipments.length > 1;
             const isCollapsed = !expandedOrders.has(o.id);
@@ -1115,6 +1115,8 @@ function renderRight() {
             const orderNum = orderNumbers.get(o.id) || "";
             const isFocused = focusedOrderId === o.id;
             const effectiveCollapsed = isFocused ? false : isCollapsed;
+            const prevOrder = orderIdx > 0 ? list[orderIdx - 1] : null;
+            const nextOrder = orderIdx < list.length - 1 ? list[orderIdx + 1] : null;
 
             return `
             <article class="selected-card ${effectiveCollapsed ? "is-collapsed" : ""} ${isFocused ? "is-focused" : ""}">
@@ -1156,6 +1158,27 @@ function renderRight() {
                   <span class="picked-status-badge ${pickedStatusClass}">${pickedStatusLabel}</span>
                   <button type="button" class="remove-btn" aria-label="Remove ${escapeHtml(o.id)}" data-remove="${escapeHtml(o.id)}">&times;</button>
                   <img src="assets/d3de6.svg" alt="" width="20" height="20" class="accordion-chevron" />
+                  ${
+                    isFocused
+                      ? `<div class="focus-nav-group">
+                          <button
+                            type="button"
+                            class="view-btn focus-nav-btn"
+                            data-focus-nav="${prevOrder ? escapeHtml(prevOrder.id) : ""}"
+                            ${prevOrder ? "" : "disabled"}
+                            aria-label="Previous order"
+                          >&larr; Previous</button>
+                          <span class="focus-nav-counter">${orderIdx + 1} / ${list.length}</span>
+                          <button
+                            type="button"
+                            class="view-btn focus-nav-btn"
+                            data-focus-nav="${nextOrder ? escapeHtml(nextOrder.id) : ""}"
+                            ${nextOrder ? "" : "disabled"}
+                            aria-label="Next order"
+                          >Next &rarr;</button>
+                        </div>`
+                      : ""
+                  }
                   <button
                     type="button"
                     class="focus-expand-btn"
@@ -1188,26 +1211,6 @@ function renderRight() {
                               </div>`
                       : ""
                     }
-                        <div class="shipment-controls">
-                          <label class="shipment-field">
-                            <span class="shipment-field-label">Carrier</span>
-                            <div class="shipment-select-wrap">
-                              <select
-                                class="shipment-select"
-                                data-carrier-select="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
-                                aria-label="Choose carrier for ${escapeHtml(o.id)} ${escapeHtml(s.label)}"
-                              >
-                                <option value="">Choose carrier</option>
-                                ${CARRIER_OPTIONS.map(
-                      (opt) =>
-                        `<option value="${escapeHtml(opt)}" ${settings.carrier === opt ? "selected" : ""
-                        }>${escapeHtml(opt)}</option>`
-                    ).join("")}
-                              </select>
-                              <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
-                            </div>
-                          </label>
-                        </div>
                         <div class="product-list">
                           ${s.items
                       .map((p) => {
@@ -1321,6 +1324,26 @@ function renderRight() {
                             </div>
                           `;
                         })()}
+                        <div class="shipment-controls">
+                          <label class="shipment-field">
+                            <span class="shipment-field-label">Carrier</span>
+                            <div class="shipment-select-wrap">
+                              <select
+                                class="shipment-select"
+                                data-carrier-select="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
+                                aria-label="Choose carrier for ${escapeHtml(o.id)} ${escapeHtml(s.label)}"
+                              >
+                                <option value="">Choose carrier</option>
+                                ${CARRIER_OPTIONS.map(
+                      (opt) =>
+                        `<option value="${escapeHtml(opt)}" ${settings.carrier === opt ? "selected" : ""
+                        }>${escapeHtml(opt)}</option>`
+                    ).join("")}
+                              </select>
+                              <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
+                            </div>
+                          </label>
+                        </div>
                         ${shipmentAllPicked && settings.carrier
                       ? `<div class="shipment-footer">
                                 <button
@@ -1390,9 +1413,20 @@ function renderRight() {
         };
       });
 
+      rightContent.querySelectorAll("[data-focus-nav]").forEach((btn) => {
+        btn.onclick = (event) => {
+          event.stopPropagation();
+          const targetId = btn.dataset.focusNav;
+          if (!targetId) return;
+          focusedOrderId = targetId;
+          expandedOrders.add(targetId);
+          renderRight();
+        };
+      });
+
       rightContent.querySelectorAll("[data-accordion-toggle]").forEach((head) => {
         const toggle = (event) => {
-          if (event.target.closest("[data-remove], [data-focus-order]")) return;
+          if (event.target.closest("[data-remove], [data-focus-order], [data-focus-nav]")) return;
           const orderId = head.dataset.accordionToggle;
           if (focusedOrderId === orderId) return;
           if (expandedOrders.has(orderId)) {

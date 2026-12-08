@@ -1596,6 +1596,32 @@ select {
   display: none;
 }
 
+.focus-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+
+.focus-nav-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.focus-nav-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.focus-nav-counter {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
 @media (max-width: 767px) {
   .selected-card.is-focused {
     inset: 0;
@@ -1707,6 +1733,10 @@ select {
   padding: 10px 14px;
   background-color: var(--bg-white);
   border-bottom: 1px solid var(--border-table);
+}
+
+.shipment-controls:last-child {
+  border-bottom: none;
 }
 
 /* Smart Box Section */
