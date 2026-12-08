@@ -1469,8 +1469,8 @@ select {
   transition: transform 0.18s ease;
 }
 
-.selected-card.is-collapsed .accordion-chevron {
-  transform: rotate(-90deg);
+.selected-card:not(.is-collapsed) .accordion-chevron {
+  transform: rotate(180deg);
 }
 
 .selected-card-body[hidden] {
@@ -1478,10 +1478,11 @@ select {
 }
 
 .focus-expand-btn {
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
+  margin-left: 8px;
   border: 1px solid var(--border-header);
-  border-radius: 6px;
+  border-radius: 8px;
   background-color: var(--bg-white);
   color: var(--text-secondary);
   display: inline-flex;
