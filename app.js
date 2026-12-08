@@ -1069,7 +1069,8 @@ function renderRight() {
       <strong>Orders in this batch</strong>
       <div class="selected-heading-actions">
         <button type="button" class="view-btn" id="viewAllProductsBtn">
-          View all products
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /><path d="M14 4h7" /><path d="M14 9h7" /><path d="M14 15h7" /><path d="M14 20h7" /></svg>
+          <span>View all products</span>
         </button>
         <button type="button" class="toolbar-link-btn" id="toggleAllAccordionBtn">
           ${hasCollapsed ? "Expand all" : "Collapse all"}
@@ -1585,23 +1586,35 @@ function closeAllProductsModal() {
 
 function renderAllProductsModal() {
       const list = selectedOrders();
-      const rows = [];
+      const groupMap = new Map();
+      let totalUnits = 0;
 
       list.forEach((o) => {
+        const trayNum = orderNumbers.get(o.id) || 0;
         const shipments = getOrderShipments(o);
         shipments.forEach((s) => {
           s.items.forEach((p) => {
             const loc = SKU_LOCATIONS[p.sku] || { rack: "A-01", bin: "B-01" };
             const pickKey = `${o.id}::${s.id}::${p.sku}`;
-            rows.push({
+            totalUnits += p.qty;
+            if (!groupMap.has(p.sku)) {
+              groupMap.set(p.sku, {
+                sku: p.sku,
+                name: p.name,
+                rack: loc.rack,
+                bin: loc.bin,
+                totalQty: 0,
+                entries: []
+              });
+            }
+            const group = groupMap.get(p.sku);
+            group.totalQty += p.qty;
+            group.entries.push({
               pickKey,
               orderId: o.id,
+              trayNum,
               recipient: o.recipient,
               shipmentLabel: shipments.length > 1 ? s.label : "",
-              name: p.name,
-              sku: p.sku,
-              rack: loc.rack,
-              bin: loc.bin,
               qty: p.qty,
               isPicked: pickedProducts.has(pickKey)
             });
@@ -1609,20 +1622,27 @@ function renderAllProductsModal() {
         });
       });
 
+      const groups = Array.from(groupMap.values()).map((g) => {
+        g.entries.sort((a, b) => a.trayNum - b.trayNum);
+        g.allPicked = g.entries.every((e) => e.isPicked);
+        g.minTray = g.entries[0]?.trayNum || 0;
+        g.firstOrderId = g.entries[0]?.orderId || "";
+        return g;
+      });
+
       const sortMode = allProductsSort.value;
-      rows.sort((a, b) => {
-        if (sortMode === "order-asc") return a.orderId.localeCompare(b.orderId);
-        if (sortMode === "order-desc") return b.orderId.localeCompare(a.orderId);
+      groups.sort((a, b) => {
+        if (sortMode === "order-asc") return a.firstOrderId.localeCompare(b.firstOrderId);
+        if (sortMode === "order-desc") return b.firstOrderId.localeCompare(a.firstOrderId);
         if (sortMode === "product-asc") return a.name.localeCompare(b.name);
         if (sortMode === "rack-asc") return a.rack.localeCompare(b.rack);
-        if (sortMode === "bin-asc") return a.bin.localeCompare(b.bin);
         return 0;
       });
 
-      allProductsSubtitle.textContent = `${rows.length} product${rows.length === 1 ? "" : "s"} across ${list.length} selected order${list.length === 1 ? "" : "s"}`;
-      allProductsCountPill.textContent = `${rows.length} items`;
+      allProductsSubtitle.textContent = `${groups.length} unique product${groups.length === 1 ? "" : "s"} (${totalUnits} unit${totalUnits === 1 ? "" : "s"}) across ${list.length} selected order${list.length === 1 ? "" : "s"}`;
+      allProductsCountPill.textContent = `${groups.length} ${groups.length === 1 ? "SKU" : "SKUs"}`;
 
-      if (!rows.length) {
+      if (!groups.length) {
         allProductsBody.innerHTML = `<div class="drawer-empty"><strong>No products selected</strong><p>Select one or more orders first.</p></div>`;
         return;
       }
@@ -1631,38 +1651,67 @@ function renderAllProductsModal() {
     <table class="modal-products-table">
       <thead>
         <tr>
-          <th>Order</th>
           <th>Product</th>
-          <th>SKU</th>
           <th>Rack</th>
           <th>Bin</th>
-          <th>Qty</th>
+          <th>Total Qty</th>
+          <th>Trays &amp; Orders</th>
           <th>Status</th>
         </tr>
       </thead>
       <tbody>
-        ${rows
+        ${groups
           .map(
-            (r) => `
+            (g) => `
               <tr>
                 <td>
-                  <div class="modal-order-link">${escapeHtml(r.orderId)}</div>
-                  <div class="sku">${escapeHtml(r.recipient)}${r.shipmentLabel ? ` · ${escapeHtml(r.shipmentLabel)}` : ""}</div>
+                  <div class="modal-product-name">${escapeHtml(g.name)}</div>
+                  <div class="sku">${escapeHtml(g.sku)}</div>
                 </td>
-                <td>${escapeHtml(r.name)}</td>
-                <td><span class="sku">${escapeHtml(r.sku)}</span></td>
-                <td><span class="location-tag">Rack ${escapeHtml(r.rack)}</span></td>
-                <td><span class="location-tag">Bin ${escapeHtml(r.bin)}</span></td>
-                <td><span class="qty-pill">× ${r.qty}</span></td>
+                <td><span class="location-tag">Rack ${escapeHtml(g.rack)}</span></td>
+                <td><span class="location-tag">Bin ${escapeHtml(g.bin)}</span></td>
+                <td><span class="qty-pill">× ${g.totalQty}</span></td>
                 <td>
-                  <button
-                    type="button"
-                    class="mark-picked-btn ${r.isPicked ? "is-picked" : ""}"
-                    data-modal-pick="${escapeHtml(r.pickKey)}"
-                    aria-pressed="${r.isPicked}"
-                  >
-                    ${r.isPicked ? "Picked ✓" : "Mark as picked"}
-                  </button>
+                  <div class="modal-tray-list">
+                    ${g.entries
+                      .map(
+                        (e) => `
+                          <div class="modal-tray-item ${e.isPicked ? "is-picked" : ""}">
+                            <div class="modal-tray-left">
+                              <span class="selected-order-num" title="Place ${e.qty} in Tray ${escapeHtml(e.trayNum)}">
+                                <span class="tray-label">Tray</span>
+                                <span class="tray-value">${escapeHtml(e.trayNum)}</span>
+                              </span>
+                              <span class="modal-tray-sep" aria-hidden="true">·</span>
+                              <span class="modal-order-link">${escapeHtml(e.orderId)}</span>
+                            </div>
+                            <span class="qty-pill">× ${e.qty}</span>
+                          </div>
+                        `
+                      )
+                      .join("")}
+                  </div>
+                </td>
+                <td>
+                  ${
+                    g.entries.length > 1
+                      ? `<button
+                          type="button"
+                          class="mark-picked-btn ${g.allPicked ? "is-picked" : ""}"
+                          data-modal-pick-group="${escapeHtml(g.sku)}"
+                          aria-pressed="${g.allPicked}"
+                        >
+                          ${g.allPicked ? "All picked ✓" : "Pick all"}
+                        </button>`
+                      : `<button
+                          type="button"
+                          class="mark-picked-btn ${g.entries[0].isPicked ? "is-picked" : ""}"
+                          data-modal-pick="${escapeHtml(g.entries[0].pickKey)}"
+                          aria-pressed="${g.entries[0].isPicked}"
+                        >
+                          ${g.entries[0].isPicked ? "Picked ✓" : "Mark as picked"}
+                        </button>`
+                  }
                 </td>
               </tr>
             `
@@ -1680,6 +1729,27 @@ function renderAllProductsModal() {
           } else {
             pickedProducts.add(key);
             toast("Product marked as picked.");
+          }
+          renderAllProductsModal();
+          renderRight();
+        };
+      });
+
+      allProductsBody.querySelectorAll("[data-modal-pick-group]").forEach((btn) => {
+        btn.onclick = () => {
+          const sku = btn.dataset.modalPickGroup;
+          const group = groupMap.get(sku);
+          if (!group) return;
+          const shouldPickAll = !group.entries.every((e) => pickedProducts.has(e.pickKey));
+          group.entries.forEach((e) => {
+            if (shouldPickAll) {
+              pickedProducts.add(e.pickKey);
+            } else {
+              pickedProducts.delete(e.pickKey);
+            }
+          });
+          if (shouldPickAll) {
+            toast(`${group.name} marked as picked for all trays.`);
           }
           renderAllProductsModal();
           renderRight();

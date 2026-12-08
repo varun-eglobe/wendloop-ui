@@ -896,6 +896,9 @@ select {
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -2465,6 +2468,59 @@ select {
   white-space: nowrap;
 }
 
+.modal-product-name {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.modal-tray-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 195px;
+}
+
+.modal-tray-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.modal-tray-item+.modal-tray-item {
+  border-top: 1px dashed var(--border-table);
+  padding-top: 6px;
+}
+
+.modal-tray-item.is-picked .modal-order-link {
+  color: #2e7d32;
+}
+
+.modal-tray-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.modal-tray-sep {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.modal-tray-item .selected-order-num {
+  padding: 0;
+}
+
+.modal-tray-item .tray-value {
+  font-size: 15px;
+}
+
+.modal-tray-item .modal-order-link {
+  font-size: 12.5px;
+}
+
 .modal-footer {
   padding: 12px 20px;
   border-top: 1px solid var(--border-table);
@@ -2628,16 +2684,14 @@ select {
     min-width: 0;
   }
 
-  .modal-products-table tbody tr td:nth-child(7) {
+  .modal-products-table tbody tr td:nth-child(6) {
     flex: 0 0 auto;
     order: 2;
     margin-left: auto;
   }
 
   .modal-products-table tbody tr td:nth-child(2) {
-    flex: 1 1 100%;
     order: 3;
-    font-weight: 500;
   }
 
   .modal-products-table tbody tr td:nth-child(3) {
@@ -2646,15 +2700,13 @@ select {
 
   .modal-products-table tbody tr td:nth-child(4) {
     order: 5;
+    margin-left: auto;
   }
 
   .modal-products-table tbody tr td:nth-child(5) {
+    flex: 1 1 100%;
     order: 6;
-  }
-
-  .modal-products-table tbody tr td:nth-child(6) {
-    order: 7;
-    margin-left: auto;
+    padding-top: 4px;
   }
 
   .modal-footer {
