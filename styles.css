@@ -1684,10 +1684,36 @@ select {
   gap: 4px;
 }
 
+.selected-id-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .selected-id {
   font-size: 13px;
   font-weight: 600;
   color: var(--brand-blue);
+}
+
+.order-head-flag {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.order-head-flag.is-note {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.order-head-flag.is-gift {
+  background-color: #fce7f3;
+  color: #be185d;
 }
 
 .selected-customer {
@@ -2943,6 +2969,110 @@ select {
   font-size: 13px;
   line-height: 19px;
   color: var(--text-secondary);
+}
+
+/* All Products Picked Celebration Popup */
+.all-picked-backdrop {
+  z-index: 60;
+}
+
+.all-picked-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 28px 24px;
+  background-color: var(--bg-white);
+  border: 1px solid var(--border-table);
+  border-radius: 16px;
+  box-shadow: 0 24px 54px rgba(15, 23, 42, 0.24);
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  overflow: visible;
+  animation: allPickedPop 0.36s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+.all-picked-modal[hidden] {
+  display: none;
+}
+
+@keyframes allPickedPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.all-picked-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #dcfce7 0%, #dbeafe 100%);
+  color: #16a34a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.all-picked-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.all-picked-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--text-secondary);
+}
+
+.all-picked-confetti {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w, 8px);
+  height: var(--h, 12px);
+  background-color: var(--color, #2a79d2);
+  border-radius: 2px;
+  opacity: 0;
+  animation: confettiBurst var(--dur, 1.3s) cubic-bezier(0.16, 0.9, 0.3, 1) var(--delay, 0s) forwards;
+}
+
+@keyframes confettiBurst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -120px)) rotate(var(--rot, 360deg)) scale(1);
+  }
 }
 
 /* Toast */

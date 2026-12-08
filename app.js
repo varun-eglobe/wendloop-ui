@@ -22,8 +22,7 @@ const ORDERS = [
     stage: "Picking",
     shipper: "Not assigned",
     tracking: "",
-    shipBy: "1 Dec 2026",
-    orderNote: "Customer requested discreet outer packaging."
+    shipBy: "1 Dec 2026"
   },
   {
     id: "#10482",
@@ -407,7 +406,7 @@ function renderItemMeta(sku) {
 }
 
 function renderOrderNotes(order) {
-  if (!order.orderNote) return "";
+  if (!order.orderNote || order.channel === "Amazon") return "";
   return `
     <div class="order-notes-box">
       <div class="order-note-row"><span class="order-note-label">${escapeHtml(order.channel)} note:</span> ${escapeHtml(order.orderNote)}</div>
@@ -562,6 +561,11 @@ const printingStatusModal = document.getElementById("printingStatusModal");
 const printingStatusIcon = document.getElementById("printingStatusIcon");
 const printingStatusTitle = document.getElementById("printingStatusTitle");
 const printingStatusText = document.getElementById("printingStatusText");
+const allPickedBackdrop = document.getElementById("allPickedBackdrop");
+const allPickedModal = document.getElementById("allPickedModal");
+const allPickedConfetti = document.getElementById("allPickedConfetti");
+const allPickedText = document.getElementById("allPickedText");
+let allPickedCloseTimer = null;
 let printingStepTimer = null;
 let printingCloseTimer = null;
 let pendingPrintMessage = "";
@@ -1128,6 +1132,10 @@ function renderRight() {
             const effectiveCollapsed = isFocused ? false : isCollapsed;
             const prevOrder = orderIdx > 0 ? list[orderIdx - 1] : null;
             const nextOrder = orderIdx < list.length - 1 ? list[orderIdx + 1] : null;
+            const hasOrderNote = o.channel !== "Amazon" && Boolean(o.orderNote);
+            const hasGiftWrap = shipments.some((s) =>
+              s.items.some((p) => p.giftWrap || p.giftMessage)
+            );
 
             return `
             <article class="selected-card ${effectiveCollapsed ? "is-collapsed" : ""} ${isFocused ? "is-focused" : ""}">
@@ -1140,7 +1148,23 @@ function renderRight() {
               >
                 <div class="selected-card-title-group">
                   <div>
-                    <div class="selected-id">${escapeHtml(o.id)}</div>
+                    <div class="selected-id-row">
+                      <span class="selected-id">${escapeHtml(o.id)}</span>
+                      ${
+                        hasOrderNote
+                          ? `<span class="order-head-flag is-note" title="Order note: ${escapeHtml(o.orderNote)}" aria-label="Has order note">
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" /><path d="M15 3v4a2 2 0 0 0 2 2h4" /><path d="M7 13h10" /><path d="M7 17h6" /></svg>
+                            </span>`
+                          : ""
+                      }
+                      ${
+                        hasGiftWrap
+                          ? `<span class="order-head-flag is-gift" title="Gift wrap or gift message requested" aria-label="Has gift wrap">
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
+                            </span>`
+                          : ""
+                      }
+                    </div>
                     <div class="selected-customer">${escapeHtml(o.recipient)} · ${escapeHtml(o.channel)}</div>
                   </div>
                 </div>
@@ -1542,6 +1566,7 @@ function renderRight() {
 
       rightContent.querySelectorAll("[data-pick]").forEach((btn) => {
         btn.onclick = () => {
+          const wasAllPicked = areAllSelectedProductsPicked();
           const key = btn.dataset.pick;
           if (pickedProducts.has(key)) {
             pickedProducts.delete(key);
@@ -1550,6 +1575,9 @@ function renderRight() {
             toast("Product marked as picked.");
           }
           renderRight();
+          if (!wasAllPicked && areAllSelectedProductsPicked()) {
+            showAllPickedPopup();
+          }
         };
       });
 
@@ -1768,6 +1796,7 @@ function renderAllProductsModal() {
 
       allProductsBody.querySelectorAll("[data-modal-pick]").forEach((btn) => {
         btn.onclick = () => {
+          const wasAllPicked = areAllSelectedProductsPicked();
           const key = btn.dataset.modalPick;
           if (pickedProducts.has(key)) {
             pickedProducts.delete(key);
@@ -1777,11 +1806,15 @@ function renderAllProductsModal() {
           }
           renderAllProductsModal();
           renderRight();
+          if (!wasAllPicked && areAllSelectedProductsPicked()) {
+            showAllPickedPopup();
+          }
         };
       });
 
       allProductsBody.querySelectorAll("[data-modal-pick-group]").forEach((btn) => {
         btn.onclick = () => {
+          const wasAllPicked = areAllSelectedProductsPicked();
           const sku = btn.dataset.modalPickGroup;
           const group = groupMap.get(sku);
           if (!group) return;
@@ -1798,6 +1831,9 @@ function renderAllProductsModal() {
           }
           renderAllProductsModal();
           renderRight();
+          if (!wasAllPicked && areAllSelectedProductsPicked()) {
+            showAllPickedPopup();
+          }
         };
       });
     }
@@ -2182,6 +2218,55 @@ function showPrintingStatusPopup(msg) {
 
 printingStatusBackdrop.addEventListener("click", closePrintingStatusPopup);
 
+function areAllSelectedProductsPicked() {
+  const list = selectedOrders();
+  if (!list.length) return false;
+  return list.every((o) =>
+    getOrderShipments(o).every((s) =>
+      s.items.every((p) => pickedProducts.has(`${o.id}::${s.id}::${p.sku}`))
+    )
+  );
+}
+
+function closeAllPickedPopup() {
+  clearTimeout(allPickedCloseTimer);
+  allPickedBackdrop.hidden = true;
+  allPickedModal.hidden = true;
+  allPickedConfetti.innerHTML = "";
+}
+
+function showAllPickedPopup() {
+  clearTimeout(allPickedCloseTimer);
+  const list = selectedOrders();
+  const units = totalUnits(list);
+  allPickedText.textContent = `All ${units} unit${units === 1 ? "" : "s"} across ${list.length} selected order${list.length === 1 ? "" : "s"} are picked and ready for packing.`;
+
+  const colors = ["#2a79d2", "#16a34a", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4"];
+  const pieces = Array.from({ length: 36 }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / 36 + (Math.random() - 0.5) * 0.25;
+    const dist = 120 + Math.random() * 140;
+    const tx = Math.round(Math.cos(angle) * dist);
+    const ty = Math.round(Math.sin(angle) * dist + 45);
+    const rot = Math.round((Math.random() - 0.5) * 720);
+    const delay = (Math.random() * 0.16).toFixed(2);
+    const dur = (1.1 + Math.random() * 0.5).toFixed(2);
+    const w = 6 + Math.round(Math.random() * 5);
+    const h = 8 + Math.round(Math.random() * 7);
+    const color = colors[i % colors.length];
+    return `<span class="confetti-piece" style="--tx:${tx}px;--ty:${ty}px;--rot:${rot}deg;--delay:${delay}s;--dur:${dur}s;--w:${w}px;--h:${h}px;--color:${color};"></span>`;
+  }).join("");
+
+  allPickedConfetti.innerHTML = pieces;
+  allPickedBackdrop.hidden = false;
+  allPickedModal.hidden = false;
+
+  allPickedCloseTimer = setTimeout(() => {
+    closeAllPickedPopup();
+  }, 3600);
+}
+
+allPickedBackdrop.addEventListener("click", closeAllPickedPopup);
+
 closePrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
 cancelPrintConfirmBtn.addEventListener("click", closePrintConfirmModal);
 printConfirmBackdrop.addEventListener("click", closePrintConfirmModal);
@@ -2210,7 +2295,9 @@ confirmPrintBtn.addEventListener("click", () => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    if (!printingStatusModal.hidden) {
+    if (!allPickedModal.hidden) {
+      closeAllPickedPopup();
+    } else if (!printingStatusModal.hidden) {
       closePrintingStatusPopup();
     } else if (!printConfirmModal.hidden) {
       closePrintConfirmModal();
