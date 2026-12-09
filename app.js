@@ -519,6 +519,7 @@ const state = {
   channels: new Set(),
   assignees: new Set(),
   partialOnly: false,
+  addressIssueOnly: false,
   dateSort: "asc",
   page: 1,
   perPage: 10
@@ -661,6 +662,7 @@ const assigneeFilterMenu = document.getElementById("assigneeFilterMenu");
 const assigneeCheckboxes = document.getElementById("assigneeCheckboxes");
 const dateSortFilter = document.getElementById("dateSortFilter");
 const partialFilter = document.getElementById("partialFilter");
+const addressIssueFilter = document.getElementById("addressIssueFilter");
 const clearAllBtn = document.getElementById("clearAllBtn");
 const mobileFiltersBtn = document.getElementById("mobileFiltersBtn");
 const mobileFilterCount = document.getElementById("mobileFilterCount");
@@ -671,6 +673,7 @@ const closeMobileFilterBtn = document.getElementById("closeMobileFilterBtn");
 const mobileChannelCheckboxes = document.getElementById("mobileChannelCheckboxes");
 const mobileDateSortFilter = document.getElementById("mobileDateSortFilter");
 const mobilePartialFilter = document.getElementById("mobilePartialFilter");
+const mobileAddressIssueFilter = document.getElementById("mobileAddressIssueFilter");
 const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
 const mobileFilterClearBtn = document.getElementById("mobileFilterClearBtn");
 const mobileFilterApplyBtn = document.getElementById("mobileFilterApplyBtn");
@@ -878,6 +881,9 @@ function getFilteredOrders() {
       return false;
     }
     if (state.partialOnly && !isOrderPartiallyShipped(order)) {
+      return false;
+    }
+    if (state.addressIssueOnly && !hasOrderAddressError(order)) {
       return false;
     }
     if (!query) return true;
@@ -2391,16 +2397,24 @@ partialFilter.addEventListener("change", (event) => {
   renderOrders();
 });
 
+addressIssueFilter.addEventListener("change", (event) => {
+  state.addressIssueOnly = event.target.checked;
+  state.page = 1;
+  renderOrders();
+});
+
 clearAllBtn.addEventListener("click", () => {
   state.search = "";
   state.channels.clear();
   state.assignees.clear();
   state.partialOnly = false;
+  state.addressIssueOnly = false;
   state.dateSort = "asc";
   state.page = 1;
 
   searchInput.value = "";
   partialFilter.checked = false;
+  addressIssueFilter.checked = false;
   dateSortFilter.value = "asc";
   syncSelectStyle(dateSortFilter);
   renderChannelFilter();
@@ -3034,6 +3048,9 @@ function updateMobileFilterUI() {
   if (state.partialOnly) {
     chips.push({ type: "partial", label: "Partially shipped" });
   }
+  if (state.addressIssueOnly) {
+    chips.push({ type: "addressIssue", label: "Address issue" });
+  }
   state.assignees.forEach((name) => {
     chips.push({ type: "assignee", value: name, label: `Claimed: ${name}` });
   });
@@ -3079,6 +3096,9 @@ function updateMobileFilterUI() {
       } else if (type === "partial") {
         state.partialOnly = false;
         partialFilter.checked = false;
+      } else if (type === "addressIssue") {
+        state.addressIssueOnly = false;
+        addressIssueFilter.checked = false;
       } else if (type === "assignee") {
         state.assignees.delete(val);
         renderAssigneeFilter();
@@ -3105,6 +3125,7 @@ function openMobileFilterModal() {
   ).join("");
   mobileDateSortFilter.value = state.dateSort;
   mobilePartialFilter.checked = state.partialOnly;
+  mobileAddressIssueFilter.checked = state.addressIssueOnly;
   mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
     (name) => `
       <label class="multi-select-option">
@@ -3139,6 +3160,7 @@ mobileFilterClearBtn.addEventListener("click", () => {
     });
   mobileDateSortFilter.value = "asc";
   mobilePartialFilter.checked = false;
+  mobileAddressIssueFilter.checked = false;
   mobileAssigneeCheckboxes
     .querySelectorAll("[data-mobile-assignee]")
     .forEach((cb) => {
@@ -3155,6 +3177,7 @@ mobileFilterApplyBtn.addEventListener("click", () => {
     });
   state.dateSort = mobileDateSortFilter.value;
   state.partialOnly = mobilePartialFilter.checked;
+  state.addressIssueOnly = mobileAddressIssueFilter.checked;
   state.assignees.clear();
   mobileAssigneeCheckboxes
     .querySelectorAll("[data-mobile-assignee]:checked")
@@ -3164,6 +3187,7 @@ mobileFilterApplyBtn.addEventListener("click", () => {
   state.page = 1;
 
   partialFilter.checked = state.partialOnly;
+  addressIssueFilter.checked = state.addressIssueOnly;
   dateSortFilter.value = state.dateSort;
   syncSelectStyle(dateSortFilter);
   renderChannelFilter();

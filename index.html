@@ -245,6 +245,11 @@
                   <span>Partially shipped</span>
                 </label>
 
+                <label class="filter-toggle-pill is-danger" for="addressIssueFilter">
+                  <input type="checkbox" id="addressIssueFilter" />
+                  <span>Address issue</span>
+                </label>
+
                 <button type="button" id="clearAllBtn" class="clear-btn">
                   Clear all
                 </button>
@@ -427,10 +432,14 @@
         </div>
       </label>
       <div class="shipment-field">
-        <span class="shipment-field-label">Shipment status</span>
+        <span class="shipment-field-label">Order status</span>
         <label class="multi-select-option">
           <input type="checkbox" id="mobilePartialFilter" />
           <span>Partially shipped only</span>
+        </label>
+        <label class="multi-select-option">
+          <input type="checkbox" id="mobileAddressIssueFilter" />
+          <span>Address issue only</span>
         </label>
       </div>
     </div>
@@ -474,10 +483,14 @@
         <div id="mobileAssigneeCheckboxes" class="mobile-assignee-list"></div>
       </div>
       <div class="shipment-field">
-        <span class="shipment-field-label">Shipment status</span>
+        <span class="shipment-field-label">Order status</span>
         <label class="multi-select-option">
           <input type="checkbox" id="mobilePartialFilter" />
           <span>Partially shipped only</span>
+        </label>
+        <label class="multi-select-option">
+          <input type="checkbox" id="mobileAddressIssueFilter" />
+          <span>Address issue only</span>
         </label>
       </div>
     </div>
@@ -554,10 +567,14 @@
     <div class="assign-modal-body">
       <p id="clearSelectionText" class="clear-confirm-text"></p>
       <div class="shipment-field">
-        <span class="shipment-field-label">Shipment status</span>
+        <span class="shipment-field-label">Order status</span>
         <label class="multi-select-option">
           <input type="checkbox" id="mobilePartialFilter" />
           <span>Partially shipped only</span>
+        </label>
+        <label class="multi-select-option">
+          <input type="checkbox" id="mobileAddressIssueFilter" />
+          <span>Address issue only</span>
         </label>
       </div>
     </div>

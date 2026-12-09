@@ -785,6 +785,16 @@ select {
   font-weight: 600;
 }
 
+.filter-toggle-pill.is-danger:has(input:checked) {
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+.filter-toggle-pill.is-danger input[type="checkbox"] {
+  accent-color: #dc2626;
+}
+
 /* 30% / 70% Split Workspace */
 .workspace-split {
   display: grid;
@@ -1002,6 +1012,10 @@ body.is-single-mode .remove-btn {
 .order-card.is-locked {
   background-color: var(--bg-subtle);
   opacity: 0.78;
+}
+
+.order-card.has-address-error {
+  border-left: 3px solid #fca5a5;
 }
 
 .order-card.is-locked .order-card-main,
