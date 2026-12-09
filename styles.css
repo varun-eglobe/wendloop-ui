@@ -854,8 +854,7 @@ body.is-single-mode .selected-heading,
 body.is-single-mode .drawer-footer,
 body.is-single-mode .selected-card:not(.is-focused),
 body.is-single-mode .selected-order-num,
-body.is-single-mode .remove-btn,
-body.is-single-mode .focus-nav-group {
+body.is-single-mode .remove-btn {
   display: none;
 }
 
@@ -976,8 +975,13 @@ body.is-single-mode .focus-nav-group {
 }
 
 .order-card.is-locked .order-card-main,
-.order-card.is-locked .row-checkbox {
+.order-card.is-locked .row-checkbox,
+.row-checkbox:disabled {
   cursor: not-allowed;
+}
+
+.row-checkbox:disabled {
+  opacity: 0.45;
 }
 
 .order-card-main {
@@ -1824,7 +1828,8 @@ body.is-single-mode .focus-nav-group {
   margin-left: 4px;
 }
 
-.focus-nav-btn {
+.focus-nav-btn,
+.focus-claim-btn {
   height: 28px;
   padding: 0 10px;
   font-size: 12px;
@@ -1984,7 +1989,6 @@ body.is-single-mode .focus-nav-group {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background-color: #f3f6fa;
 }
 
 .selected-card-body[hidden] {
@@ -1999,9 +2003,14 @@ body.is-single-mode .focus-nav-group {
 .shipment-block.is-multi-card {
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  overflow: hidden;
   background-color: var(--bg-white);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  flex-shrink: 0;
+}
+
+.shipment-block.is-multi-card> :last-child {
+  border-bottom-left-radius: 9px;
+  border-bottom-right-radius: 9px;
 }
 
 .shipment-block-header {
@@ -2013,6 +2022,7 @@ body.is-single-mode .focus-nav-group {
   padding: 9px 14px;
   background-color: #e8f1fa;
   border-bottom: 1px solid #cbd5e1;
+  border-radius: 9px 9px 0 0;
 }
 
 .shipment-block-title-group {

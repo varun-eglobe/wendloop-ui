@@ -889,7 +889,8 @@ function renderOrders() {
                     aria-label="Select ${escapeHtml(order.id)}"
                     data-select="${escapeHtml(order.id)}"
                     ${isSelected ? "checked" : ""}
-                    ${isLocked ? "disabled" : ""}
+                    ${isClaimedByMe ? "" : "disabled"}
+                    title="${isClaimedByMe ? "Select order" : isLocked ? `Reserved by ${escapeHtml(claim.picker)}` : "Claim this order first to select it"}"
                   />`
             : ""
           }
@@ -930,10 +931,12 @@ function renderOrders() {
         toast(`Order ${orderId} is claimed by ${claim?.picker || "another picker"}.`);
         return;
       }
+      if (getOrderClaim(orderId)?.picker !== CURRENT_PICKER) {
+        el.checked = false;
+        toast(`Claim order ${orderId} first to add it to Selected Orders.`);
+        return;
+      }
       if (el.checked) {
-        if (!getOrderClaim(orderId)) {
-          claimOrder(orderId, CURRENT_PICKER);
-        }
         selectOrder(orderId);
       } else {
         deselectOrder(orderId);
@@ -953,9 +956,6 @@ function renderOrders() {
         return;
       }
       if (processMode === "single") {
-        if (!getOrderClaim(orderId)) {
-          claimOrder(orderId, CURRENT_PICKER);
-        }
         clearAllSelectedOrders();
         selectOrder(orderId);
         expandedOrders.add(orderId);
@@ -966,13 +966,14 @@ function renderOrders() {
       }
       const card = el.closest(".order-card");
       const checkbox = card && card.querySelector("[data-select]");
-      if (!checkbox || checkbox.disabled) return;
+      if (!checkbox) return;
+      if (checkbox.disabled) {
+        toast(`Claim order ${orderId} first to add it to Selected Orders.`);
+        return;
+      }
       if (selected.has(checkbox.dataset.select)) {
         deselectOrder(checkbox.dataset.select);
       } else {
-        if (!getOrderClaim(checkbox.dataset.select)) {
-          claimOrder(checkbox.dataset.select, CURRENT_PICKER);
-        }
         selectOrder(checkbox.dataset.select);
       }
       pickingMode = false;
@@ -989,7 +990,12 @@ function renderOrders() {
         return;
       }
       claimOrder(orderId, CURRENT_PICKER);
-      toast(`Order ${orderId} claimed for 1 hour.`);
+      if (processMode === "batch") {
+        selectOrder(orderId);
+        toast(`Order ${orderId} claimed and added to Selected Orders.`);
+      } else {
+        toast(`Order ${orderId} claimed for 1 hour.`);
+      }
       renderOrders();
     });
   });
@@ -1234,6 +1240,10 @@ function renderRight() {
     (sum, o) => sum + getOrderShipments(o).length,
     0
   );
+  const focusNavList =
+    processMode === "single"
+      ? getFilteredOrders().filter((x) => !isOrderLockedByOther(x.id))
+      : list;
   if (focusedOrderId && !selected.has(focusedOrderId)) {
     focusedOrderId = null;
   }
@@ -1312,8 +1322,21 @@ function renderRight() {
         const orderNum = orderNumbers.get(o.id) || "";
         const isFocused = focusedOrderId === o.id;
         const effectiveCollapsed = isFocused ? false : isCollapsed;
-        const prevOrder = orderIdx > 0 ? list[orderIdx - 1] : null;
-        const nextOrder = orderIdx < list.length - 1 ? list[orderIdx + 1] : null;
+        const navIdx = focusNavList.findIndex((x) => x.id === o.id);
+        const prevOrder = navIdx > 0 ? focusNavList[navIdx - 1] : null;
+        const nextOrder =
+          navIdx >= 0 && navIdx < focusNavList.length - 1
+            ? focusNavList[navIdx + 1]
+            : null;
+        const navCounterText =
+          navIdx >= 0 ? `${navIdx + 1} / ${focusNavList.length}` : "1 / 1";
+        const focusClaim = getOrderClaim(o.id);
+        const focusClaimedByMe = Boolean(
+          focusClaim && focusClaim.picker === CURRENT_PICKER
+        );
+        const focusLocked = Boolean(
+          focusClaim && focusClaim.picker !== CURRENT_PICKER
+        );
         const hasOrderNote = o.channel !== "Amazon" && Boolean(o.orderNote);
         const hasGiftWrap = shipments.some((s) =>
           s.items.some((p) => p.giftWrap || p.giftMessage)
@@ -1374,6 +1397,12 @@ function renderRight() {
                   <img src="assets/d3de6.svg" alt="" width="20" height="20" class="accordion-chevron" />
                   ${isFocused
             ? `<div class="focus-nav-group">
+                          ${focusLocked
+                            ? `<button type="button" class="view-btn claim-btn is-locked focus-claim-btn" disabled>Locked</button>`
+                            : focusClaimedByMe
+                              ? `<button type="button" class="view-btn claim-btn is-release focus-claim-btn" data-focus-release="${escapeHtml(o.id)}" title="Reserved for ${formatClaimRemaining(focusClaim.remainingMs)}">Release (${formatClaimRemaining(focusClaim.remainingMs)})</button>`
+                              : `<button type="button" class="view-btn claim-btn focus-claim-btn" data-focus-claim="${escapeHtml(o.id)}">Claim</button>`
+                          }
                           <button
                             type="button"
                             class="view-btn focus-nav-btn"
@@ -1381,7 +1410,7 @@ function renderRight() {
                             ${prevOrder ? "" : "disabled"}
                             aria-label="Previous order"
                           >&larr; Previous</button>
-                          <span class="focus-nav-counter">${orderIdx + 1} / ${list.length}</span>
+                          <span class="focus-nav-counter">${navCounterText}</span>
                           <button
                             type="button"
                             class="view-btn focus-nav-btn"
@@ -1645,15 +1674,50 @@ function renderRight() {
       event.stopPropagation();
       const targetId = btn.dataset.focusNav;
       if (!targetId) return;
+      if (processMode === "single") {
+        clearAllSelectedOrders();
+        selectOrder(targetId);
+      }
       focusedOrderId = targetId;
       expandedOrders.add(targetId);
-      renderRight();
+      if (processMode === "single") {
+        renderOrders();
+      } else {
+        renderRight();
+      }
+    };
+  });
+
+  rightContent.querySelectorAll("[data-focus-claim]").forEach((btn) => {
+    btn.onclick = (event) => {
+      event.stopPropagation();
+      const orderId = btn.dataset.focusClaim;
+      if (!orderId || isOrderLockedByOther(orderId)) return;
+      claimOrder(orderId, CURRENT_PICKER);
+      if (processMode === "batch") {
+        selectOrder(orderId);
+        toast(`Order ${orderId} claimed and added to Selected Orders.`);
+      } else {
+        toast(`Order ${orderId} claimed for 1 hour.`);
+      }
+      renderOrders();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-focus-release]").forEach((btn) => {
+    btn.onclick = (event) => {
+      event.stopPropagation();
+      const orderId = btn.dataset.focusRelease;
+      if (!orderId) return;
+      releaseOrderClaim(orderId);
+      toast(`Order ${orderId} released back to available orders.`);
+      renderOrders();
     };
   });
 
   rightContent.querySelectorAll("[data-accordion-toggle]").forEach((head) => {
     const toggle = (event) => {
-      if (event.target.closest("[data-remove], [data-focus-order], [data-focus-nav]")) return;
+      if (event.target.closest("[data-remove], [data-focus-order], [data-focus-nav], [data-focus-claim], [data-focus-release]")) return;
       const orderId = head.dataset.accordionToggle;
       if (focusedOrderId === orderId) return;
       if (expandedOrders.has(orderId)) {
@@ -2160,7 +2224,13 @@ clearAllBtn.addEventListener("click", () => {
 });
 
 selectAllBtn.addEventListener("click", () => {
-  const claimable = getFilteredOrders().filter((o) => !isOrderLockedByOther(o.id));
+  const claimable = getFilteredOrders().filter(
+    (o) => getOrderClaim(o.id)?.picker === CURRENT_PICKER
+  );
+  if (!claimable.length) {
+    toast("Claim one or more orders first to select them.");
+    return;
+  }
   const allSelected =
     claimable.length > 0 &&
     claimable.every((o) => selected.has(o.id));
@@ -2168,9 +2238,6 @@ selectAllBtn.addEventListener("click", () => {
     if (allSelected) {
       deselectOrder(o.id);
     } else {
-      if (!getOrderClaim(o.id)) {
-        claimOrder(o.id, CURRENT_PICKER);
-      }
       selectOrder(o.id);
     }
   });
