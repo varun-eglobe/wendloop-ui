@@ -481,7 +481,7 @@ let activeView = null;
 let assignTargetOrderIds = [];
 let pickingMode = false;
 let focusedOrderId = null;
-let processMode = "batch";
+let processMode = "single";
 
 function selectOrder(orderId) {
   selected.add(orderId);
@@ -1295,7 +1295,7 @@ function renderRight() {
                   </button>
                 </div>
               </div>
-              <div class="selected-card-body" ${effectiveCollapsed ? "hidden" : ""}>
+              <div class="selected-card-body ${hasMultipleShipments ? "has-multi-shipments" : ""}" ${effectiveCollapsed ? "hidden" : ""}>
                 ${renderOrderNotes(o)}
                 ${shipments
             .map((s) => {
@@ -1303,12 +1303,19 @@ function renderRight() {
               const shipmentAllPicked = s.items.every((p) =>
                 pickedProducts.has(`${o.id}::${s.id}::${p.sku}`)
               );
+              const shipmentReady = shipmentAllPicked && Boolean(settings.carrier);
               return `
-                      <div class="shipment-block">
+                      <div class="shipment-block ${hasMultipleShipments ? "is-multi-card" : ""}">
                         ${hasMultipleShipments
                   ? `<div class="shipment-block-header">
-                                <span>${escapeHtml(s.label)}</span>
-                                <span class="shipment-block-count">${s.items.length} ${s.items.length === 1 ? "item" : "items"}</span>
+                                <div class="shipment-block-title-group">
+                                  <span class="shipment-block-pill">${escapeHtml(s.label)}</span>
+                                  <span class="shipment-block-warehouse">${escapeHtml(settings.warehouse)}</span>
+                                </div>
+                                <div class="shipment-block-meta">
+                                  <span class="shipment-block-count">${s.items.length} ${s.items.length === 1 ? "item" : "items"}</span>
+                                  <span class="shipment-block-state ${shipmentReady ? "is-ready" : ""}">${shipmentReady ? "Ready" : "Pending"}</span>
+                                </div>
                               </div>`
                   : ""
                 }
@@ -2833,6 +2840,7 @@ if (processModeToggle) {
   });
 }
 
+document.body.classList.toggle("is-single-mode", processMode === "single");
 updateFulfilledCount();
 renderChannelFilter();
 renderAssigneeFilter();

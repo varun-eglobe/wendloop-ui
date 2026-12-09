@@ -1886,26 +1886,90 @@ body.is-single-mode .focus-nav-group {
   color: var(--text-primary);
 }
 
-.shipment-block+.shipment-block {
-  border-top: 2px solid var(--border-table);
+.selected-card-body.has-multi-shipments {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background-color: #f3f6fa;
+}
+
+.selected-card-body[hidden] {
+  display: none;
+}
+
+.selected-card-body.has-multi-shipments .order-notes-box {
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+}
+
+.shipment-block.is-multi-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: var(--bg-white);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 .shipment-block-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 14px;
-  background-color: var(--bg-table-head);
-  border-bottom: 1px solid var(--border-table);
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 14px;
+  background-color: #e8f1fa;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.shipment-block-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shipment-block-pill {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--brand-blue);
 }
 
-.shipment-block-count {
-  font-size: 11px;
+.shipment-block-warehouse {
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--text-secondary);
+  padding-left: 8px;
+  border-left: 1px solid #bfdbfe;
+}
+
+.shipment-block-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shipment-block-count {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.shipment-block-state {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: var(--bg-white);
+  border: 1px solid #d1d5db;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.shipment-block-state.is-ready {
+  background-color: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
 }
 
 .shipment-controls {
