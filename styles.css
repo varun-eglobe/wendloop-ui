@@ -351,27 +351,53 @@ select {
 }
 
 .process-mode-toggle {
-  display: inline-flex;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
   padding: 3px;
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-table);
-  border-radius: 9px;
-  gap: 2px;
+  border-radius: 10px;
+}
+
+.process-mode-toggle::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  bottom: 3px;
+  width: calc(50% - 3px);
+  border-radius: 7px;
+  background-color: var(--bg-white);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12), 0 1px 2px rgba(42, 121, 210, 0.08);
+  transition: transform 0.24s cubic-bezier(0.22, 1.15, 0.36, 1);
+  z-index: 0;
+}
+
+.process-mode-toggle:has([data-process-mode="batch"].is-active)::before {
+  transform: translateX(100%);
 }
 
 .mode-toggle-btn {
+  position: relative;
+  z-index: 1;
   height: 30px;
-  padding: 0 12px;
+  padding: 0 13px;
   border: none;
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  text-align: center;
+  transition: color 0.18s ease;
 }
 
 .mode-toggle-btn:hover {
@@ -379,9 +405,7 @@ select {
 }
 
 .mode-toggle-btn.is-active {
-  background-color: var(--bg-white);
   color: var(--brand-blue);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
 .fulfilled-status-widget {
@@ -726,6 +750,39 @@ select {
 .clear-btn:hover {
   background-color: var(--bg-subtle);
   border-color: #d0cece;
+}
+
+.filter-toggle-pill {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background-color: var(--bg-white);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.filter-toggle-pill input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--brand-blue);
+  cursor: pointer;
+  margin: 0;
+}
+
+.filter-toggle-pill:has(input:checked) {
+  background-color: var(--bg-table-head);
+  border-color: var(--brand-blue);
+  color: var(--brand-blue);
+  font-weight: 600;
 }
 
 /* 30% / 70% Split Workspace */
@@ -1286,6 +1343,7 @@ body.is-single-mode .focus-nav-group {
 
   .filter-grid .select-field,
   .filter-grid .multi-select-field,
+  .filter-grid .filter-toggle-pill,
   .filter-grid .clear-btn {
     display: none;
   }

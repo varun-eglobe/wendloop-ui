@@ -442,6 +442,7 @@ const state = {
   search: "",
   channels: new Set(),
   assignees: new Set(["Me"]),
+  partialOnly: false,
   dateSort: "asc",
   page: 1,
   perPage: 10
@@ -539,6 +540,7 @@ const assigneeFilterLabel = document.getElementById("assigneeFilterLabel");
 const assigneeFilterMenu = document.getElementById("assigneeFilterMenu");
 const assigneeCheckboxes = document.getElementById("assigneeCheckboxes");
 const dateSortFilter = document.getElementById("dateSortFilter");
+const partialFilter = document.getElementById("partialFilter");
 const clearAllBtn = document.getElementById("clearAllBtn");
 const mobileFiltersBtn = document.getElementById("mobileFiltersBtn");
 const mobileFilterCount = document.getElementById("mobileFilterCount");
@@ -548,6 +550,7 @@ const mobileFilterModal = document.getElementById("mobileFilterModal");
 const closeMobileFilterBtn = document.getElementById("closeMobileFilterBtn");
 const mobileChannelCheckboxes = document.getElementById("mobileChannelCheckboxes");
 const mobileDateSortFilter = document.getElementById("mobileDateSortFilter");
+const mobilePartialFilter = document.getElementById("mobilePartialFilter");
 const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
 const mobileFilterClearBtn = document.getElementById("mobileFilterClearBtn");
 const mobileFilterApplyBtn = document.getElementById("mobileFilterApplyBtn");
@@ -732,6 +735,12 @@ function getShipmentSettings(order, shipment) {
   return shipmentConfig.get(key);
 }
 
+function isOrderPartiallyShipped(order) {
+  const remaining = getOrderShipments(order);
+  const shipped = (order.shippedShipmentIds || []).length;
+  return Boolean(order.partiallyShipped && shipped > 0 && remaining.length > 0);
+}
+
 function getFilteredOrders() {
   const query = state.search.trim().toLowerCase();
   const filtered = ORDERS.filter((order) => {
@@ -746,6 +755,9 @@ function getFilteredOrders() {
     }
     if (state.channels.size && !state.channels.has(order.channel)) return false;
     if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
+      return false;
+    }
+    if (state.partialOnly && !isOrderPartiallyShipped(order)) {
       return false;
     }
     if (!query) return true;
@@ -2024,14 +2036,22 @@ dateSortFilter.addEventListener("change", (event) => {
   renderOrders();
 });
 
+partialFilter.addEventListener("change", (event) => {
+  state.partialOnly = event.target.checked;
+  state.page = 1;
+  renderOrders();
+});
+
 clearAllBtn.addEventListener("click", () => {
   state.search = "";
   state.channels.clear();
   state.assignees = new Set(["Me"]);
+  state.partialOnly = false;
   state.dateSort = "asc";
   state.page = 1;
 
   searchInput.value = "";
+  partialFilter.checked = false;
   dateSortFilter.value = "asc";
   syncSelectStyle(dateSortFilter);
   renderChannelFilter();
@@ -2659,6 +2679,9 @@ function updateMobileFilterUI() {
   if (state.dateSort === "desc") {
     chips.push({ type: "dateSort", label: "Date: Newest first" });
   }
+  if (state.partialOnly) {
+    chips.push({ type: "partial", label: "Partially shipped" });
+  }
   state.assignees.forEach((name) => {
     chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
   });
@@ -2701,6 +2724,9 @@ function updateMobileFilterUI() {
         state.dateSort = "asc";
         dateSortFilter.value = "asc";
         syncSelectStyle(dateSortFilter);
+      } else if (type === "partial") {
+        state.partialOnly = false;
+        partialFilter.checked = false;
       } else if (type === "assignee") {
         state.assignees.delete(val);
         renderAssigneeFilter();
@@ -2726,6 +2752,7 @@ function openMobileFilterModal() {
     `
   ).join("");
   mobileDateSortFilter.value = state.dateSort;
+  mobilePartialFilter.checked = state.partialOnly;
   mobileAssigneeCheckboxes.innerHTML = ASSIGNEE_OPTIONS.map(
     (name) => `
       <label class="multi-select-option">
@@ -2759,6 +2786,7 @@ mobileFilterClearBtn.addEventListener("click", () => {
       cb.checked = false;
     });
   mobileDateSortFilter.value = "asc";
+  mobilePartialFilter.checked = false;
   mobileAssigneeCheckboxes
     .querySelectorAll("[data-mobile-assignee]")
     .forEach((cb) => {
@@ -2774,6 +2802,7 @@ mobileFilterApplyBtn.addEventListener("click", () => {
       state.channels.add(cb.value);
     });
   state.dateSort = mobileDateSortFilter.value;
+  state.partialOnly = mobilePartialFilter.checked;
   state.assignees.clear();
   mobileAssigneeCheckboxes
     .querySelectorAll("[data-mobile-assignee]:checked")
@@ -2782,6 +2811,7 @@ mobileFilterApplyBtn.addEventListener("click", () => {
     });
   state.page = 1;
 
+  partialFilter.checked = state.partialOnly;
   dateSortFilter.value = state.dateSort;
   syncSelectStyle(dateSortFilter);
   renderChannelFilter();
