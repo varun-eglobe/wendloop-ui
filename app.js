@@ -482,8 +482,9 @@ function getShipmentBoxes(order, shipment) {
   return shipmentBoxes.get(key);
 }
 const orderClaims = new Map([
-  ["#10481", { picker: "Alex Rivera", claimedAt: Date.now() - 15 * 60 * 1000 }],
-  ["#10479", { picker: "Priya Nair", claimedAt: Date.now() - 42 * 60 * 1000 }]
+  ["100045872", { picker: "Alex Rivera", claimedAt: Date.now() - 15 * 60 * 1000 }],
+  ["58102", { picker: "Priya Nair", claimedAt: Date.now() - 42 * 60 * 1000 }],
+  ["#10490", { picker: "Sam Chen", claimedAt: Date.now() - 8 * 60 * 1000 }]
 ]);
 let activeView = null;
 let assignTargetOrderIds = [];
