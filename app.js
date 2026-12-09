@@ -441,12 +441,15 @@ const state = {
   orderView: "ready",
   search: "",
   channels: new Set(),
-  assignees: new Set(["Me"]),
+  assignees: new Set(),
   partialOnly: false,
   dateSort: "asc",
   page: 1,
   perPage: 10
 };
+
+const CURRENT_PICKER = "Me";
+const CLAIM_DURATION_MS = 60 * 60 * 1000;
 
 const CHANNEL_OPTIONS = [
   "Amazon",
@@ -456,6 +459,7 @@ const CHANNEL_OPTIONS = [
 ];
 
 const ASSIGNEE_OPTIONS = [
+  "Unclaimed",
   "Me",
   "Alex Rivera",
   "Priya Nair",
@@ -477,7 +481,10 @@ function getShipmentBoxes(order, shipment) {
   }
   return shipmentBoxes.get(key);
 }
-const orderAssignees = new Map();
+const orderClaims = new Map([
+  ["#10481", { picker: "Alex Rivera", claimedAt: Date.now() - 15 * 60 * 1000 }],
+  ["#10479", { picker: "Priya Nair", claimedAt: Date.now() - 42 * 60 * 1000 }]
+]);
 let activeView = null;
 let assignTargetOrderIds = [];
 let pickingMode = false;
@@ -520,8 +527,44 @@ function clearAllSelectedOrders() {
   focusedOrderId = null;
 }
 
+function getOrderClaim(orderId) {
+  const claim = orderClaims.get(orderId);
+  if (!claim) return null;
+  const elapsed = Date.now() - claim.claimedAt;
+  if (elapsed >= CLAIM_DURATION_MS) {
+    orderClaims.delete(orderId);
+    return null;
+  }
+  const expiresAt = claim.claimedAt + CLAIM_DURATION_MS;
+  return {
+    picker: claim.picker,
+    claimedAt: claim.claimedAt,
+    expiresAt,
+    remainingMs: expiresAt - Date.now()
+  };
+}
+
+function formatClaimRemaining(ms) {
+  const mins = Math.max(1, Math.ceil(ms / 60000));
+  return `${mins}m left`;
+}
+
+function isOrderLockedByOther(orderId) {
+  const claim = getOrderClaim(orderId);
+  return Boolean(claim && claim.picker !== CURRENT_PICKER);
+}
+
+function claimOrder(orderId, picker = CURRENT_PICKER) {
+  orderClaims.set(orderId, { picker, claimedAt: Date.now() });
+}
+
+function releaseOrderClaim(orderId) {
+  orderClaims.delete(orderId);
+}
+
 function getOrderAssignee(orderId) {
-  return orderAssignees.get(orderId) || "Me";
+  const claim = getOrderClaim(orderId);
+  return claim ? claim.picker : "Unclaimed";
 }
 
 const searchInput = document.getElementById("searchInput");
@@ -812,7 +855,9 @@ function renderOrders() {
     orderList.innerHTML = pageItems
       .map((order) => {
         const isSelected = selected.has(order.id);
-        const assignee = getOrderAssignee(order.id);
+        const claim = getOrderClaim(order.id);
+        const isClaimedByMe = Boolean(claim && claim.picker === CURRENT_PICKER);
+        const isLocked = Boolean(claim && claim.picker !== CURRENT_PICKER);
         const remainingShipments = getOrderShipments(order);
         const allShipmentsCount = getAllOrderShipments(order).length;
         const shippedCount = (order.shippedShipmentIds || []).length;
@@ -824,9 +869,19 @@ function renderOrders() {
           (sum, s) => sum + s.items.reduce((iSum, p) => iSum + p.qty, 0),
           0
         );
+        const claimStatusHtml = isLocked
+          ? `<div class="order-card-claim is-locked-by-other">Claimed by <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
+          : isClaimedByMe
+            ? `<div class="order-card-claim is-claimed-by-me">Claimed by <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
+            : `<div class="order-card-claim is-unclaimed">Available to claim · 1h reservation</div>`;
+        const claimActionBtnHtml = isLocked
+          ? `<button type="button" class="view-btn claim-btn is-locked" disabled title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})">Locked</button>`
+          : isClaimedByMe
+            ? `<button type="button" class="view-btn claim-btn is-release" data-release="${escapeHtml(order.id)}">Release</button>`
+            : `<button type="button" class="view-btn claim-btn" data-claim="${escapeHtml(order.id)}">Claim</button>`;
 
         return `
-          <article class="order-card ${isSelected && processMode === "batch" ? "is-selected" : ""}">
+          <article class="order-card ${isSelected && processMode === "batch" ? "is-selected" : ""} ${isLocked ? "is-locked" : ""}">
             ${processMode === "batch"
             ? `<input
                     type="checkbox"
@@ -834,6 +889,7 @@ function renderOrders() {
                     aria-label="Select ${escapeHtml(order.id)}"
                     data-select="${escapeHtml(order.id)}"
                     ${isSelected ? "checked" : ""}
+                    ${isLocked ? "disabled" : ""}
                   />`
             : ""
           }
@@ -853,10 +909,10 @@ function renderOrders() {
                 <span aria-hidden="true">·</span>
                 <span>${totalQty} ${totalQty === 1 ? "item" : "items"}</span>
               </div>
-              <div class="order-card-assignee">Assignee: <strong>${escapeHtml(assignee)}</strong></div>
+              ${claimStatusHtml}
             </div>
             <div class="order-card-actions">
-              <button type="button" class="view-btn" data-assign="${escapeHtml(order.id)}">Assign to</button>
+              ${claimActionBtnHtml}
               <button type="button" class="view-btn" data-view="${escapeHtml(order.id)}">View</button>
             </div>
           </article>
@@ -867,10 +923,20 @@ function renderOrders() {
 
   orderList.querySelectorAll("[data-select]").forEach((el) => {
     el.addEventListener("change", () => {
+      const orderId = el.dataset.select;
+      if (isOrderLockedByOther(orderId)) {
+        el.checked = false;
+        const claim = getOrderClaim(orderId);
+        toast(`Order ${orderId} is claimed by ${claim?.picker || "another picker"}.`);
+        return;
+      }
       if (el.checked) {
-        selectOrder(el.dataset.select);
+        if (!getOrderClaim(orderId)) {
+          claimOrder(orderId, CURRENT_PICKER);
+        }
+        selectOrder(orderId);
       } else {
-        deselectOrder(el.dataset.select);
+        deselectOrder(orderId);
       }
       pickingMode = false;
       renderOrders();
@@ -879,9 +945,17 @@ function renderOrders() {
 
   orderList.querySelectorAll(".order-card-main").forEach((el) => {
     el.addEventListener("click", () => {
+      const orderId = el.dataset.orderId;
+      if (!orderId) return;
+      if (isOrderLockedByOther(orderId)) {
+        const claim = getOrderClaim(orderId);
+        toast(`Order ${orderId} is claimed by ${claim?.picker || "another picker"} (${formatClaimRemaining(claim?.remainingMs || 0)}).`);
+        return;
+      }
       if (processMode === "single") {
-        const orderId = el.dataset.orderId;
-        if (!orderId) return;
+        if (!getOrderClaim(orderId)) {
+          claimOrder(orderId, CURRENT_PICKER);
+        }
         clearAllSelectedOrders();
         selectOrder(orderId);
         expandedOrders.add(orderId);
@@ -896,6 +970,9 @@ function renderOrders() {
       if (selected.has(checkbox.dataset.select)) {
         deselectOrder(checkbox.dataset.select);
       } else {
+        if (!getOrderClaim(checkbox.dataset.select)) {
+          claimOrder(checkbox.dataset.select, CURRENT_PICKER);
+        }
         selectOrder(checkbox.dataset.select);
       }
       pickingMode = false;
@@ -903,9 +980,29 @@ function renderOrders() {
     });
   });
 
-  orderList.querySelectorAll("[data-assign]").forEach((el) => {
+  orderList.querySelectorAll("[data-claim]").forEach((el) => {
     el.addEventListener("click", () => {
-      openAssignModal(el.dataset.assign);
+      const orderId = el.dataset.claim;
+      if (isOrderLockedByOther(orderId)) {
+        const claim = getOrderClaim(orderId);
+        toast(`Order ${orderId} is claimed by ${claim?.picker || "another picker"}.`);
+        return;
+      }
+      claimOrder(orderId, CURRENT_PICKER);
+      toast(`Order ${orderId} claimed for 1 hour.`);
+      renderOrders();
+    });
+  });
+
+  orderList.querySelectorAll("[data-release]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const orderId = el.dataset.release;
+      releaseOrderClaim(orderId);
+      if (selected.has(orderId)) {
+        deselectOrder(orderId);
+      }
+      toast(`Order ${orderId} released back to available orders.`);
+      renderOrders();
     });
   });
 
@@ -981,8 +1078,10 @@ function renderOrderDetail() {
   const isSelected = selected.has(o.id);
   const totalItemQty = o.items.reduce((s, p) => s + p.qty, 0);
 
-  const assignee = getOrderAssignee(o.id);
-  const isAssignedToMe = assignee === "Me";
+  const claimInfo = getOrderClaim(o.id);
+  const claimLabel = claimInfo
+    ? `${claimInfo.picker} (${formatClaimRemaining(claimInfo.remainingMs)})`
+    : "Unclaimed";
   const detailsMeta = getOrderDetailsMeta(o);
   const subtotal = o.items.reduce(
     (sum, p) => sum + (SKU_PRICES[p.sku] || 25) * p.qty,
@@ -1007,7 +1106,7 @@ function renderOrderDetail() {
         <span class="detail-meta">${escapeHtml(o.channel)} · ${escapeHtml(o.warehouse)} (${escapeHtml(o.merchant)})</span>
       </div>
       <div class="detail-meta" style="margin-top:10px">
-        Shipper: <strong>${escapeHtml(o.shipper)}</strong>${o.tracking ? ` · ${escapeHtml(o.tracking)}` : ""} · Ship by ${escapeHtml(o.shipBy)} · Assignee: <strong>${escapeHtml(assignee)}</strong>
+        Shipper: <strong>${escapeHtml(o.shipper)}</strong>${o.tracking ? ` · ${escapeHtml(o.tracking)}` : ""} · Ship by ${escapeHtml(o.shipBy)} · Claimed by: <strong>${escapeHtml(claimLabel)}</strong>
       </div>
 
       <div class="detail-section">
@@ -2045,7 +2144,7 @@ partialFilter.addEventListener("change", (event) => {
 clearAllBtn.addEventListener("click", () => {
   state.search = "";
   state.channels.clear();
-  state.assignees = new Set(["Me"]);
+  state.assignees.clear();
   state.partialOnly = false;
   state.dateSort = "asc";
   state.page = 1;
@@ -2061,14 +2160,17 @@ clearAllBtn.addEventListener("click", () => {
 });
 
 selectAllBtn.addEventListener("click", () => {
-  const filtered = getFilteredOrders();
+  const claimable = getFilteredOrders().filter((o) => !isOrderLockedByOther(o.id));
   const allSelected =
-    filtered.length > 0 &&
-    filtered.every((o) => selected.has(o.id));
-  filtered.forEach((o) => {
+    claimable.length > 0 &&
+    claimable.every((o) => selected.has(o.id));
+  claimable.forEach((o) => {
     if (allSelected) {
       deselectOrder(o.id);
     } else {
+      if (!getOrderClaim(o.id)) {
+        claimOrder(o.id, CURRENT_PICKER);
+      }
       selectOrder(o.id);
     }
   });
@@ -2129,11 +2231,11 @@ channelFilterBtn.addEventListener("click", (event) => {
 function renderAssigneeFilter() {
   const count = state.assignees.size;
   if (count === 0) {
-    assigneeFilterLabel.textContent = "Assignee";
+    assigneeFilterLabel.textContent = "Claimed by";
   } else if (count === 1) {
     assigneeFilterLabel.textContent = [...state.assignees][0];
   } else {
-    assigneeFilterLabel.textContent = `Assignee (${count})`;
+    assigneeFilterLabel.textContent = `Claimed by (${count})`;
   }
   assigneeFilterBtn.classList.toggle("has-value", count > 0);
 
@@ -2571,7 +2673,17 @@ perPageSelect.addEventListener("change", (event) => {
 
 bulkAssignBtn.addEventListener("click", () => {
   if (selected.size === 0) return;
-  openAssignModal([...selected]);
+  let count = 0;
+  selected.forEach((orderId) => {
+    if (!isOrderLockedByOther(orderId)) {
+      claimOrder(orderId, CURRENT_PICKER);
+      count += 1;
+    }
+  });
+  if (count > 0) {
+    toast(`${count} order${count === 1 ? "" : "s"} claimed for 1 hour.`);
+    renderOrders();
+  }
 });
 
 function openAssignModal(target) {
@@ -2683,7 +2795,7 @@ function updateMobileFilterUI() {
     chips.push({ type: "partial", label: "Partially shipped" });
   }
   state.assignees.forEach((name) => {
-    chips.push({ type: "assignee", value: name, label: `Assignee: ${name}` });
+    chips.push({ type: "assignee", value: name, label: `Claimed: ${name}` });
   });
 
   mobileFilterCount.textContent = chips.length;
@@ -2790,7 +2902,7 @@ mobileFilterClearBtn.addEventListener("click", () => {
   mobileAssigneeCheckboxes
     .querySelectorAll("[data-mobile-assignee]")
     .forEach((cb) => {
-      cb.checked = cb.value === "Me";
+      cb.checked = false;
     });
 });
 
@@ -2856,7 +2968,20 @@ if (processModeToggle) {
       const mode = btn.dataset.processMode;
       if (!mode || mode === processMode) return;
       processMode = mode;
-      document.body.classList.toggle("is-single-mode", processMode === "single");
+      setInterval(() => {
+  let expiredAny = false;
+  orderClaims.forEach((claim, orderId) => {
+    if (Date.now() - claim.claimedAt >= CLAIM_DURATION_MS) {
+      orderClaims.delete(orderId);
+      expiredAny = true;
+    }
+  });
+  if (expiredAny || orderClaims.size > 0) {
+    renderOrders();
+  }
+}, 30000);
+
+document.body.classList.toggle("is-single-mode", processMode === "single");
       processModeToggle.querySelectorAll("[data-process-mode]").forEach((b) => {
         const active = b.dataset.processMode === processMode;
         b.classList.toggle("is-active", active);
@@ -2869,6 +2994,19 @@ if (processModeToggle) {
     });
   });
 }
+
+setInterval(() => {
+  let expiredAny = false;
+  orderClaims.forEach((claim, orderId) => {
+    if (Date.now() - claim.claimedAt >= CLAIM_DURATION_MS) {
+      orderClaims.delete(orderId);
+      expiredAny = true;
+    }
+  });
+  if (expiredAny || orderClaims.size > 0) {
+    renderOrders();
+  }
+}, 30000);
 
 document.body.classList.toggle("is-single-mode", processMode === "single");
 updateFulfilledCount();

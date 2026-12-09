@@ -997,6 +997,12 @@ body.is-single-mode .focus-nav-group {
 
 .order-card-id {
   font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--brand-blue);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .partial-shipped-badge {
@@ -1011,12 +1017,41 @@ body.is-single-mode .focus-nav-group {
   line-height: 18px;
   white-space: nowrap;
 }
-  font-weight: 600;
-  line-height: 20px;
+
+.order-card-claim {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--text-secondary);
+}
+
+.order-card-claim.is-unclaimed {
+  color: #15803d;
+  font-weight: 500;
+}
+
+.order-card-claim.is-claimed-by-me {
   color: var(--brand-blue);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.order-card-claim.is-locked-by-other {
+  color: #b45309;
+}
+
+.claim-btn.is-release {
+  border-color: #bfdbfe;
+  background-color: #eff6ff;
+  color: var(--brand-blue);
+}
+
+.claim-btn.is-release:hover {
+  background-color: #dbeafe;
+}
+
+.claim-btn.is-locked,
+.claim-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .order-card-customer {
