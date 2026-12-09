@@ -409,7 +409,64 @@ const ORDER_ADDRESS_ISSUES = {
 };
 
 const orderAddressOverrides = new Map();
+const orderLogs = new Map();
 let isEditingAddressManually = false;
+let activeDetailTab = "details";
+
+function formatLogTime(date = new Date()) {
+  return date.toLocaleString("en-US", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit"
+  });
+}
+
+function addOrderLog(orderId, { action, actor = CURRENT_PICKER, detail = "", type = "received" }) {
+  if (!orderId) return;
+  if (!orderLogs.has(orderId)) {
+    orderLogs.set(orderId, []);
+  }
+  orderLogs.get(orderId).unshift({
+    action,
+    actor,
+    detail,
+    type,
+    time: formatLogTime(new Date())
+  });
+}
+
+function getOrderLogs(order) {
+  const live = orderLogs.get(order.id) || [];
+  const baseline = [];
+  if (order.stage === "Sent to shipper") {
+    baseline.push({
+      action: "Order Shipped",
+      actor: order.shipper !== "Not assigned" ? order.shipper : "System",
+      detail: order.tracking ? `Tracking: ${order.tracking}` : "Dispatched to carrier",
+      type: "shipped",
+      time: order.received
+    });
+  }
+  const activeClaim = getOrderClaim(order.id);
+  if (activeClaim && !live.some((l) => l.type === "claim" && l.actor === activeClaim.picker)) {
+    baseline.push({
+      action: "Order Claimed",
+      actor: activeClaim.picker,
+      detail: `Reserved for 1 hour (${formatClaimRemaining(activeClaim.remainingMs)})`,
+      type: "claim",
+      time: formatLogTime(new Date(activeClaim.claimedAt))
+    });
+  }
+  baseline.push({
+    action: "Order Received",
+    actor: order.channel,
+    detail: `Imported to ${order.warehouse} warehouse`,
+    type: "received",
+    time: order.received
+  });
+  return [...live, ...baseline];
+}
 
 function getOrderAddressIssue(order) {
   return ORDER_ADDRESS_ISSUES[order.id] || null;
@@ -605,6 +662,83 @@ function clearAllSelectedOrders() {
   focusedOrderId = null;
 }
 
+function clearSingleSelectionOnly() {
+  selected.clear();
+  orderNumbers.clear();
+  expandedOrders.clear();
+  focusedOrderId = null;
+}
+
+function renderOrderStepStatus(order) {
+  const allShipments = getAllOrderShipments(order);
+  const remaining = getOrderShipments(order);
+  const activeShipments = remaining.length ? remaining : allShipments;
+
+  const isPickedDone =
+    order.labelPrinted ||
+    (activeShipments.length > 0 &&
+      activeShipments.every((s) =>
+        s.items.every((p) => pickedProducts.has(`${order.id}::${s.id}::${p.sku}`))
+      ));
+  const isBoxDone =
+    order.labelPrinted ||
+    (activeShipments.length > 0 &&
+      activeShipments.every((s) => {
+        const boxes = getShipmentBoxes(order, s);
+        return boxes.length > 0 && boxes.every((b) => Boolean(b.boxId));
+      }));
+  const isCarrierDone =
+    order.labelPrinted ||
+    (activeShipments.length > 0 &&
+      activeShipments.every((s) => Boolean(getShipmentSettings(order, s).carrier)));
+  const isPrintDone = Boolean(order.labelPrinted);
+
+  const steps = [
+    {
+      label: "Pick",
+      done: isPickedDone,
+      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>`
+    },
+    {
+      label: "Box",
+      done: isBoxDone,
+      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>`
+    },
+    {
+      label: "Carrier",
+      done: isCarrierDone,
+      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>`
+    },
+    {
+      label: "Label Print",
+      done: isPrintDone,
+      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>`
+    }
+  ];
+
+  return `
+    <div class="order-step-strip" aria-label="Order fulfillment progress">
+      ${steps
+        .map(
+          (st) => `
+            <span class="order-step-item ${st.done ? "is-done" : ""}">
+              <span class="order-step-circle" aria-hidden="true">
+                ${
+                  st.done
+                    ? `<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>`
+                    : ""
+                }
+              </span>
+              ${st.icon}
+              <span>${st.label}</span>
+            </span>
+          `
+        )
+        .join("")}
+    </div>
+  `;
+}
+
 function getOrderClaim(orderId) {
   const claim = orderClaims.get(orderId);
   if (!claim) return null;
@@ -634,10 +768,23 @@ function isOrderLockedByOther(orderId) {
 
 function claimOrder(orderId, picker = CURRENT_PICKER) {
   orderClaims.set(orderId, { picker, claimedAt: Date.now() });
+  addOrderLog(orderId, {
+    action: "Order Claimed",
+    actor: picker,
+    detail: "Reserved for 1 hour",
+    type: "claim"
+  });
 }
 
 function releaseOrderClaim(orderId) {
+  const prev = orderClaims.get(orderId);
   orderClaims.delete(orderId);
+  addOrderLog(orderId, {
+    action: "Claim Released",
+    actor: prev?.picker || CURRENT_PICKER,
+    detail: "Order returned to available listing",
+    type: "release"
+  });
 }
 
 function getOrderAssignee(orderId) {
@@ -648,6 +795,7 @@ function getOrderAssignee(orderId) {
 const searchInput = document.getElementById("searchInput");
 const sideMenuNav = document.getElementById("sideMenuNav");
 const processModeToggle = document.getElementById("processModeToggle");
+const fullscreenContentBtn = document.getElementById("fullscreenContentBtn");
 const pageTitle = document.getElementById("pageTitle");
 const breadcrumbCurrent = document.getElementById("breadcrumbCurrent");
 const channelFilterWrap = document.getElementById("channelFilterWrap");
@@ -948,15 +1096,19 @@ function renderOrders() {
           order.partiallyShipped &&
           shippedCount > 0 &&
           remainingShipments.length > 0;
-        const totalQty = remainingShipments.reduce(
-          (sum, s) => sum + s.items.reduce((iSum, p) => iSum + p.qty, 0),
-          0
-        );
-        const claimStatusHtml = isLocked
-          ? `<div class="order-card-claim is-locked-by-other">Claimed by <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
-          : isClaimedByMe
-            ? `<div class="order-card-claim is-claimed-by-me">Claimed by <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
-            : `<div class="order-card-claim is-unclaimed">Available to claim</div>`;
+        const totalQty = order.labelPrinted
+          ? order.items.reduce((sum, p) => sum + p.qty, 0)
+          : remainingShipments.reduce(
+              (sum, s) => sum + s.items.reduce((iSum, p) => iSum + p.qty, 0),
+              0
+            );
+        const claimStatusHtml = order.labelPrinted
+          ? `<div class="order-card-claim is-printed">Label printed</div>`
+          : isLocked
+            ? `<div class="order-card-claim is-locked-by-other">Claimed by <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
+            : isClaimedByMe
+              ? `<div class="order-card-claim is-claimed-by-me">Claimed by <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
+              : `<div class="order-card-claim is-unclaimed">Available to claim</div>`;
         const claimActionBtnHtml = isLocked
           ? `<button type="button" class="view-btn claim-btn is-locked" disabled title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})">Locked</button>`
           : isClaimedByMe
@@ -980,10 +1132,12 @@ function renderOrders() {
             <div class="order-card-main" data-order-id="${escapeHtml(order.id)}">
               <div class="order-card-id-row">
                 <span class="order-card-id">${escapeHtml(order.id)}</span>
-                ${renderOrderHeaderFlags(order, remainingShipments.flatMap((s) => s.items))}
-                ${isPartiallyShipped
-            ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
-            : ""
+                ${renderOrderHeaderFlags(order, order.labelPrinted ? order.items : remainingShipments.flatMap((s) => s.items))}
+                ${order.labelPrinted
+            ? `<span class="printed-status-badge" title="Label printed"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>Printed</span>`
+            : isPartiallyShipped
+              ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
+              : ""
           }
               </div>
               <div class="order-card-customer">${escapeHtml(order.recipient)}</div>
@@ -995,6 +1149,7 @@ function renderOrders() {
                 <span>${totalQty} ${totalQty === 1 ? "item" : "items"}</span>
               </div>
               ${claimStatusHtml}
+              ${renderOrderStepStatus(order)}
             </div>
             <div class="order-card-actions">
               ${claimActionBtnHtml}
@@ -1052,7 +1207,7 @@ function renderOrders() {
         if (!getOrderClaim(orderId)) {
           claimOrder(orderId, CURRENT_PICKER);
         }
-        clearAllSelectedOrders();
+        clearSingleSelectionOnly();
         selectOrder(orderId);
         expandedOrders.add(orderId);
         focusedOrderId = orderId;
@@ -1117,6 +1272,7 @@ function renderPagination(totalPages) {
 function showOrder(id) {
   activeView = id;
   isEditingAddressManually = false;
+  activeDetailTab = "details";
   renderOrderDetail();
   orderDetailBackdrop.hidden = false;
   orderDetailOffcanvas.hidden = false;
@@ -1125,6 +1281,7 @@ function showOrder(id) {
 function closeOrderDetail() {
   activeView = null;
   isEditingAddressManually = false;
+  activeDetailTab = "details";
   orderDetailBackdrop.hidden = true;
   orderDetailOffcanvas.hidden = true;
 }
@@ -1176,8 +1333,9 @@ function renderOrderDetail() {
 
   orderDetailTitle.textContent = `Order ${o.id}`;
   orderDetailSubtitle.textContent = `${o.recipient} · ${o.received}`;
+  const logs = getOrderLogs(o);
 
-  orderDetailBody.innerHTML = `
+  const detailsTabHtml = `
     <div class="detail-box">
       <div class="detail-head">
         <div>
@@ -1206,10 +1364,7 @@ function renderOrderDetail() {
       <div class="detail-section">
         <div class="detail-section-head">
           <div class="detail-section-title">Shipping Address</div>
-          <div style="display:inline-flex;align-items:center;gap:8px;">
-            ${orderAddressOverrides.has(o.id) ? `<span class="address-verified-badge">Address updated</span>` : ""}
-            ${!isEditingAddressManually ? `<button type="button" class="toolbar-link-btn" id="toggleManualAddressBtn">Edit manually</button>` : ""}
-          </div>
+          ${orderAddressOverrides.has(o.id) ? `<span class="address-verified-badge">Address updated</span>` : ""}
         </div>
         ${
           isEditingAddressManually
@@ -1299,20 +1454,59 @@ function renderOrderDetail() {
     </div>
   `;
 
+  const logTabHtml = `
+    <div class="detail-box">
+      <div class="detail-head">
+        <div>
+          <div class="selected-id-row">
+            <span class="detail-title">Activity Log</span>
+          </div>
+          <div class="detail-meta">Claim, picking, carrier, print, and shipment history for ${escapeHtml(o.id)}</div>
+        </div>
+      </div>
+      <div class="order-log-timeline">
+        ${logs
+          .map(
+            (entry) => `
+              <div class="order-log-item">
+                <span class="log-dot is-${escapeHtml(entry.type)}" aria-hidden="true"></span>
+                <div class="order-log-head">
+                  <span class="order-log-action">${escapeHtml(entry.action)}</span>
+                  <span class="order-log-time">${escapeHtml(entry.time)}</span>
+                </div>
+                ${entry.detail ? `<div class="order-log-detail">${escapeHtml(entry.detail)}</div>` : ""}
+                <div class="order-log-actor">By <strong>${escapeHtml(entry.actor)}</strong></div>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+    </div>
+  `;
+
+  orderDetailBody.innerHTML = `
+    <div class="detail-tabs" role="tablist" aria-label="Order view tabs">
+      <button type="button" class="detail-tab-btn ${activeDetailTab === "details" ? "is-active" : ""}" data-detail-tab="details" role="tab" aria-selected="${activeDetailTab === "details"}">Details</button>
+      <button type="button" class="detail-tab-btn ${activeDetailTab === "log" ? "is-active" : ""}" data-detail-tab="log" role="tab" aria-selected="${activeDetailTab === "log"}">
+        Log <span class="detail-tab-count">${logs.length}</span>
+      </button>
+    </div>
+    ${activeDetailTab === "log" ? logTabHtml : detailsTabHtml}
+  `;
+
+  orderDetailBody.querySelectorAll("[data-detail-tab]").forEach((btn) => {
+    btn.onclick = () => {
+      activeDetailTab = btn.dataset.detailTab || "details";
+      renderOrderDetail();
+    };
+  });
+
   orderDetailFooter.innerHTML = `
     <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
     <button type="button" class="primary-btn" id="toggleFromViewBtn" ${isOrderLockedByOther(o.id) || hasOrderAddressError(o) ? "disabled" : ""}>
       ${isOrderLockedByOther(o.id) ? "Locked by another picker" : hasOrderAddressError(o) ? "Fix address to process" : "Process Order"}
     </button>
   `;
-
-  const toggleManualAddressBtn = document.getElementById("toggleManualAddressBtn");
-  if (toggleManualAddressBtn) {
-    toggleManualAddressBtn.onclick = () => {
-      isEditingAddressManually = true;
-      renderOrderDetail();
-    };
-  }
 
   const openManualAddressBtn = document.getElementById("openManualAddressBtn");
   if (openManualAddressBtn) {
@@ -1337,6 +1531,12 @@ function renderOrderDetail() {
       if (!issue) return;
       orderAddressOverrides.set(o.id, { ...issue.suggested });
       isEditingAddressManually = false;
+      addOrderLog(o.id, {
+        action: "Suggested Address Applied",
+        actor: "Admin",
+        detail: `${issue.suggested.line1}, ${issue.suggested.cityStateZip}`,
+        type: "address"
+      });
       toast("Suggested shipping address applied.");
       renderOrderDetail();
       renderOrders();
@@ -1363,6 +1563,12 @@ function renderOrderDetail() {
         phone: phone || detailsMeta.shippingAddress.phone
       });
       isEditingAddressManually = false;
+      addOrderLog(o.id, {
+        action: "Address Edited Manually",
+        actor: "Admin",
+        detail: `${line1}, ${cityStateZip}`,
+        type: "address"
+      });
       toast("Shipping address updated.");
       renderOrderDetail();
       renderOrders();
@@ -1384,7 +1590,7 @@ function renderOrderDetail() {
       claimOrder(o.id, CURRENT_PICKER);
     }
     if (processMode === "single") {
-      clearAllSelectedOrders();
+      clearSingleSelectionOnly();
     }
     selectOrder(o.id);
     expandedOrders.add(o.id);
@@ -1831,7 +2037,7 @@ function renderRight() {
   if (focusOrderBackdrop) {
     focusOrderBackdrop.onclick = () => {
       if (processMode === "single") {
-        clearAllSelectedOrders();
+        clearSingleSelectionOnly();
         focusedOrderId = null;
         renderOrders();
         return;
@@ -1847,7 +2053,7 @@ function renderRight() {
       const orderId = btn.dataset.focusOrder;
       if (focusedOrderId === orderId) {
         if (processMode === "single") {
-          clearAllSelectedOrders();
+          clearSingleSelectionOnly();
           focusedOrderId = null;
           renderOrders();
           return;
@@ -1867,7 +2073,7 @@ function renderRight() {
       const targetId = btn.dataset.focusNav;
       if (!targetId) return;
       if (processMode === "single") {
-        clearAllSelectedOrders();
+        clearSingleSelectionOnly();
         selectOrder(targetId);
       }
       focusedOrderId = targetId;
@@ -1931,8 +2137,17 @@ function renderRight() {
   rightContent.querySelectorAll("[data-carrier-select]").forEach((sel) => {
     sel.onchange = () => {
       const key = sel.dataset.carrierSelect;
+      const [orderId, shipId] = key.split("::");
       const current = shipmentConfig.get(key) || {};
       shipmentConfig.set(key, { ...current, carrier: sel.value });
+      if (sel.value) {
+        addOrderLog(orderId, {
+          action: "Carrier Selected",
+          actor: CURRENT_PICKER,
+          detail: `${sel.value} (${shipId.toUpperCase()})`,
+          type: "carrier"
+        });
+      }
       renderRight();
     };
   });
@@ -2016,10 +2231,23 @@ function renderRight() {
     btn.onclick = () => {
       const wasAllPicked = areAllSelectedProductsPicked();
       const key = btn.dataset.pick;
+      const [orderId, , sku] = key.split("::");
       if (pickedProducts.has(key)) {
         pickedProducts.delete(key);
+        addOrderLog(orderId, {
+          action: "Pick Undone",
+          actor: CURRENT_PICKER,
+          detail: `SKU ${sku} unmarked`,
+          type: "pick"
+        });
       } else {
         pickedProducts.add(key);
+        addOrderLog(orderId, {
+          action: "Product Picked",
+          actor: CURRENT_PICKER,
+          detail: `SKU ${sku} picked`,
+          type: "pick"
+        });
         toast("Product marked as picked.");
       }
       renderRight();
@@ -2242,10 +2470,23 @@ function renderAllProductsModal() {
     btn.onclick = () => {
       const wasAllPicked = areAllSelectedProductsPicked();
       const key = btn.dataset.modalPick;
+      const [orderId, , sku] = key.split("::");
       if (pickedProducts.has(key)) {
         pickedProducts.delete(key);
+        addOrderLog(orderId, {
+          action: "Pick Undone",
+          actor: CURRENT_PICKER,
+          detail: `SKU ${sku} unmarked`,
+          type: "pick"
+        });
       } else {
         pickedProducts.add(key);
+        addOrderLog(orderId, {
+          action: "Product Picked",
+          actor: CURRENT_PICKER,
+          detail: `SKU ${sku} picked`,
+          type: "pick"
+        });
         toast("Product marked as picked.");
       }
       renderAllProductsModal();
@@ -2266,8 +2507,20 @@ function renderAllProductsModal() {
       group.entries.forEach((e) => {
         if (shouldPickAll) {
           pickedProducts.add(e.pickKey);
+          addOrderLog(e.orderId, {
+            action: "Product Picked",
+            actor: CURRENT_PICKER,
+            detail: `${group.name} (${sku}) × ${e.qty}`,
+            type: "pick"
+          });
         } else {
           pickedProducts.delete(e.pickKey);
+          addOrderLog(e.orderId, {
+            action: "Pick Undone",
+            actor: CURRENT_PICKER,
+            detail: `${group.name} (${sku}) unmarked`,
+            type: "pick"
+          });
         }
       });
       if (shouldPickAll) {
@@ -2684,7 +2937,6 @@ function closePrintingStatusPopup() {
     });
     pendingPrintedShipments = [];
 
-    const fullyShippedIds = new Set();
     shipmentsByOrder.forEach((printedIds, orderId) => {
       const order = ORDERS.find((x) => x.id === orderId);
       deselectOrder(orderId);
@@ -2700,19 +2952,25 @@ function closePrintingStatusPopup() {
 
       const remaining = getOrderShipments(order);
       if (remaining.length === 0) {
-        fullyShippedIds.add(orderId);
+        order.labelPrinted = true;
+        order.partiallyShipped = false;
+        orderClaims.delete(orderId);
+        addOrderLog(orderId, {
+          action: "Order Shipped",
+          actor: CURRENT_PICKER,
+          detail: "All shipments processed and dispatched",
+          type: "shipped"
+        });
       } else {
         order.partiallyShipped = true;
+        addOrderLog(orderId, {
+          action: "Partially Shipped",
+          actor: CURRENT_PICKER,
+          detail: `${printedIds.size} shipment processed, ${remaining.length} remaining`,
+          type: "shipped"
+        });
       }
     });
-
-    if (fullyShippedIds.size) {
-      for (let i = ORDERS.length - 1; i >= 0; i -= 1) {
-        if (fullyShippedIds.has(ORDERS[i].id)) {
-          ORDERS.splice(i, 1);
-        }
-      }
-    }
     renderOrders();
   }
 }
@@ -2854,10 +3112,18 @@ confirmPrintBtn.addEventListener("click", () => {
       `Printing labels for ${printedCount} shipment${printedCount === 1 ? "" : "s"
       }.`;
 
-  const printedShipments = selectedEntries.map((entry) => ({
-    orderId: entry.orderId,
-    shipmentId: entry.shipmentId
-  }));
+  const printedShipments = selectedEntries.map((entry) => {
+    addOrderLog(entry.orderId, {
+      action: "Label Print Requested",
+      actor: CURRENT_PICKER,
+      detail: `${entry.shipmentLabel} · ${entry.carrier} (${entry.warehouse})`,
+      type: "print"
+    });
+    return {
+      orderId: entry.orderId,
+      shipmentId: entry.shipmentId
+    };
+  });
 
   closePrintConfirmModal();
   showPrintingStatusPopup(msg, printedShipments);
@@ -2888,13 +3154,15 @@ document.addEventListener("keydown", (event) => {
       assigneeFilterBtn.setAttribute("aria-expanded", "false");
     } else if (focusedOrderId) {
       if (processMode === "single") {
-        clearAllSelectedOrders();
+        clearSingleSelectionOnly();
         focusedOrderId = null;
         renderOrders();
       } else {
         focusedOrderId = null;
         renderRight();
       }
+    } else if (document.body.classList.contains("is-content-fullscreen")) {
+      setContentFullscreen(false);
     }
   }
 });
@@ -3225,6 +3493,23 @@ sideMenuNav.querySelectorAll("[data-order-view]").forEach((btn) => {
     renderOrders();
   });
 });
+
+function setContentFullscreen(enabled) {
+  document.body.classList.toggle("is-content-fullscreen", enabled);
+  if (fullscreenContentBtn) {
+    fullscreenContentBtn.setAttribute("aria-pressed", String(enabled));
+    const label = enabled ? "Exit full screen" : "Expand main content full screen";
+    fullscreenContentBtn.title = label;
+    fullscreenContentBtn.setAttribute("aria-label", label);
+  }
+}
+
+if (fullscreenContentBtn) {
+  fullscreenContentBtn.addEventListener("click", () => {
+    const next = !document.body.classList.contains("is-content-fullscreen");
+    setContentFullscreen(next);
+  });
+}
 
 if (processModeToggle) {
   processModeToggle.querySelectorAll("[data-process-mode]").forEach((btn) => {
