@@ -371,12 +371,69 @@ const SKU_PRICES = {
   "FTV-4KM": 59.99
 };
 
+const ORDER_ADDRESS_ISSUES = {
+  "#10482": {
+    reason: "Unverified street suffix & ZIP code mismatch",
+    original: {
+      line1: "742 Oakridg Blvd",
+      line2: "Suite 4",
+      cityStateZip: "Chicago, IL 60699",
+      country: "United States",
+      phone: "(312) 555-0142"
+    },
+    suggested: {
+      line1: "742 Oakridge Boulevard",
+      line2: "Suite 4B",
+      cityStateZip: "Chicago, IL 60611",
+      country: "United States",
+      phone: "(312) 555-0142"
+    }
+  },
+  "112-7745103-2286401": {
+    reason: "Missing unit number & abbreviated street name",
+    original: {
+      line1: "88 Pine St.",
+      line2: "",
+      cityStateZip: "Denver, CO 80201",
+      country: "United States",
+      phone: "(303) 555-0174"
+    },
+    suggested: {
+      line1: "880 Pinewood Street",
+      line2: "Apt 204",
+      cityStateZip: "Denver, CO 80202",
+      country: "United States",
+      phone: "(303) 555-0174"
+    }
+  }
+};
+
+const orderAddressOverrides = new Map();
+let isEditingAddressManually = false;
+
+function getOrderAddressIssue(order) {
+  return ORDER_ADDRESS_ISSUES[order.id] || null;
+}
+
+function hasOrderAddressError(order) {
+  return Boolean(ORDER_ADDRESS_ISSUES[order.id] && !orderAddressOverrides.has(order.id));
+}
+
 function getOrderDetailsMeta(order) {
   const slug = order.recipient.toLowerCase().replace(/[^a-z]+/g, ".");
   const isUK = order.destination.endsWith(", UK");
   const isAE = order.destination.endsWith(", AE");
   const country = isUK ? "United Kingdom" : isAE ? "United Arab Emirates" : "United States";
   const postal = isUK ? "SW1A 1AA" : isAE ? "00000" : "62704";
+  const issue = getOrderAddressIssue(order);
+  const overrideAddr = orderAddressOverrides.get(order.id);
+  const shippingAddress = overrideAddr || (issue ? issue.original : {
+    line1: "1245 Elmwood Avenue",
+    line2: "Apt 302",
+    cityStateZip: `${order.destination} ${postal}`,
+    country,
+    phone: "(217) 555-0198"
+  });
 
   return {
     soldTo: {
@@ -384,13 +441,7 @@ function getOrderDetailsMeta(order) {
       phone: "+1 987 456 321",
       email: `${slug}@mailclient.com`
     },
-    shippingAddress: {
-      line1: "1245 Elmwood Avenue",
-      line2: "Apt 302",
-      cityStateZip: `${order.destination} ${postal}`,
-      country,
-      phone: "(217) 555-0198"
-    }
+    shippingAddress
   };
 }
 
@@ -425,6 +476,31 @@ function renderItemGiftWrap(item) {
     }
     </div>
   `;
+}
+
+function renderOrderHeaderFlags(order, items = order.items) {
+  const hasOrderNote = order.channel !== "Amazon" && Boolean(order.orderNote);
+  const hasGiftWrap = items.some((p) => p.giftWrap || p.giftMessage);
+  const addressIssue = hasOrderAddressError(order) ? getOrderAddressIssue(order) : null;
+  return `${
+    addressIssue
+      ? `<span class="order-head-flag is-address-error" title="Address error: ${escapeHtml(addressIssue.reason)}" aria-label="Address error">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><path d="M12 7v4" /><path d="M12 15h.01" /></svg>
+        </span>`
+      : ""
+  }${
+    hasOrderNote
+      ? `<span class="order-head-flag is-note" title="Order note: ${escapeHtml(order.orderNote)}" aria-label="Has order note">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" /><path d="M15 3v4a2 2 0 0 0 2 2h4" /><path d="M7 13h10" /><path d="M7 17h6" /></svg>
+        </span>`
+      : ""
+  }${
+    hasGiftWrap
+      ? `<span class="order-head-flag is-gift" title="Gift wrap or gift message requested" aria-label="Has gift wrap">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
+        </span>`
+      : ""
+  }`;
 }
 
 const STAGE_CLASS_MAP = {
@@ -633,7 +709,6 @@ const nextPageBtn = document.getElementById("nextPageBtn");
 const perPageSelect = document.getElementById("perPageSelect");
 
 const availableCount = document.getElementById("availableCount");
-const bulkAssignBtn = document.getElementById("bulkAssignBtn");
 const selectAllBtn = document.getElementById("selectAllBtn");
 const selectedCount = document.getElementById("selectedCount");
 const rightTitle = document.getElementById("rightTitle");
@@ -647,6 +722,7 @@ const orderDetailOffcanvas = document.getElementById("orderDetailOffcanvas");
 const orderDetailTitle = document.getElementById("orderDetailTitle");
 const orderDetailSubtitle = document.getElementById("orderDetailSubtitle");
 const orderDetailBody = document.getElementById("orderDetailBody");
+const orderDetailFooter = document.getElementById("orderDetailFooter");
 const closeOrderDetailBtn = document.getElementById("closeOrderDetailBtn");
 const detailNavPos = document.getElementById("detailNavPos");
 const detailPrevBtn = document.getElementById("detailPrevBtn");
@@ -846,7 +922,6 @@ function renderOrders() {
     filtered.length > 0 &&
     filtered.every((o) => selected.has(o.id));
   selectAllBtn.textContent = allFilteredSelected ? "Clear all" : "Select all";
-  bulkAssignBtn.disabled = selected.size === 0;
 
   if (pageItems.length === 0) {
     orderList.innerHTML = "";
@@ -859,6 +934,7 @@ function renderOrders() {
         const claim = getOrderClaim(order.id);
         const isClaimedByMe = Boolean(claim && claim.picker === CURRENT_PICKER);
         const isLocked = Boolean(claim && claim.picker !== CURRENT_PICKER);
+        const hasAddressError = hasOrderAddressError(order);
         const remainingShipments = getOrderShipments(order);
         const allShipmentsCount = getAllOrderShipments(order).length;
         const shippedCount = (order.shippedShipmentIds || []).length;
@@ -874,15 +950,15 @@ function renderOrders() {
           ? `<div class="order-card-claim is-locked-by-other">Claimed by <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
           : isClaimedByMe
             ? `<div class="order-card-claim is-claimed-by-me">Claimed by <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
-            : `<div class="order-card-claim is-unclaimed">Available to claim · 1h reservation</div>`;
+            : `<div class="order-card-claim is-unclaimed">Available to claim</div>`;
         const claimActionBtnHtml = isLocked
           ? `<button type="button" class="view-btn claim-btn is-locked" disabled title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})">Locked</button>`
           : isClaimedByMe
             ? `<button type="button" class="view-btn claim-btn is-release" data-release="${escapeHtml(order.id)}">Release</button>`
-            : `<button type="button" class="view-btn claim-btn" data-claim="${escapeHtml(order.id)}">Claim</button>`;
+            : "";
 
         return `
-          <article class="order-card ${isSelected && processMode === "batch" ? "is-selected" : ""} ${isLocked ? "is-locked" : ""}">
+          <article class="order-card ${isSelected && processMode === "batch" ? "is-selected" : ""} ${isLocked ? "is-locked" : ""} ${hasAddressError ? "has-address-error" : ""}">
             ${processMode === "batch"
             ? `<input
                     type="checkbox"
@@ -890,14 +966,15 @@ function renderOrders() {
                     aria-label="Select ${escapeHtml(order.id)}"
                     data-select="${escapeHtml(order.id)}"
                     ${isSelected ? "checked" : ""}
-                    ${isClaimedByMe ? "" : "disabled"}
-                    title="${isClaimedByMe ? "Select order" : isLocked ? `Reserved by ${escapeHtml(claim.picker)}` : "Claim this order first to select it"}"
+                    ${isLocked || hasAddressError ? "disabled" : ""}
+                    title="${isLocked ? `Reserved by ${escapeHtml(claim.picker)}` : hasAddressError ? "Fix address error in View before processing" : "Select order (claims for 1 hour)"}"
                   />`
             : ""
           }
             <div class="order-card-main" data-order-id="${escapeHtml(order.id)}">
               <div class="order-card-id-row">
                 <span class="order-card-id">${escapeHtml(order.id)}</span>
+                ${renderOrderHeaderFlags(order, remainingShipments.flatMap((s) => s.items))}
                 ${isPartiallyShipped
             ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
             : ""
@@ -932,12 +1009,16 @@ function renderOrders() {
         toast(`Order ${orderId} is claimed by ${claim?.picker || "another picker"}.`);
         return;
       }
-      if (getOrderClaim(orderId)?.picker !== CURRENT_PICKER) {
+      const orderObj = ORDERS.find((x) => x.id === orderId);
+      if (orderObj && hasOrderAddressError(orderObj)) {
         el.checked = false;
-        toast(`Claim order ${orderId} first to add it to Selected Orders.`);
+        toast(`Order ${orderId} has an address error. Open View to fix it first.`);
         return;
       }
       if (el.checked) {
+        if (!getOrderClaim(orderId)) {
+          claimOrder(orderId, CURRENT_PICKER);
+        }
         selectOrder(orderId);
       } else {
         deselectOrder(orderId);
@@ -956,7 +1037,15 @@ function renderOrders() {
         toast(`Order ${orderId} is claimed by ${claim?.picker || "another picker"} (${formatClaimRemaining(claim?.remainingMs || 0)}).`);
         return;
       }
+      const orderObj = ORDERS.find((x) => x.id === orderId);
+      if (orderObj && hasOrderAddressError(orderObj)) {
+        toast(`Order ${orderId} has an address error. Open View to fix it first.`);
+        return;
+      }
       if (processMode === "single") {
+        if (!getOrderClaim(orderId)) {
+          claimOrder(orderId, CURRENT_PICKER);
+        }
         clearAllSelectedOrders();
         selectOrder(orderId);
         expandedOrders.add(orderId);
@@ -967,36 +1056,16 @@ function renderOrders() {
       }
       const card = el.closest(".order-card");
       const checkbox = card && card.querySelector("[data-select]");
-      if (!checkbox) return;
-      if (checkbox.disabled) {
-        toast(`Claim order ${orderId} first to add it to Selected Orders.`);
-        return;
-      }
+      if (!checkbox || checkbox.disabled) return;
       if (selected.has(checkbox.dataset.select)) {
         deselectOrder(checkbox.dataset.select);
       } else {
+        if (!getOrderClaim(checkbox.dataset.select)) {
+          claimOrder(checkbox.dataset.select, CURRENT_PICKER);
+        }
         selectOrder(checkbox.dataset.select);
       }
       pickingMode = false;
-      renderOrders();
-    });
-  });
-
-  orderList.querySelectorAll("[data-claim]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const orderId = el.dataset.claim;
-      if (isOrderLockedByOther(orderId)) {
-        const claim = getOrderClaim(orderId);
-        toast(`Order ${orderId} is claimed by ${claim?.picker || "another picker"}.`);
-        return;
-      }
-      claimOrder(orderId, CURRENT_PICKER);
-      if (processMode === "batch") {
-        selectOrder(orderId);
-        toast(`Order ${orderId} claimed and added to Selected Orders.`);
-      } else {
-        toast(`Order ${orderId} claimed for 1 hour.`);
-      }
       renderOrders();
     });
   });
@@ -1041,6 +1110,7 @@ function renderPagination(totalPages) {
 
 function showOrder(id) {
   activeView = id;
+  isEditingAddressManually = false;
   renderOrderDetail();
   orderDetailBackdrop.hidden = false;
   orderDetailOffcanvas.hidden = false;
@@ -1048,6 +1118,7 @@ function showOrder(id) {
 
 function closeOrderDetail() {
   activeView = null;
+  isEditingAddressManually = false;
   orderDetailBackdrop.hidden = true;
   orderDetailOffcanvas.hidden = true;
 }
@@ -1104,7 +1175,10 @@ function renderOrderDetail() {
     <div class="detail-box">
       <div class="detail-head">
         <div>
-          <div class="detail-title">${escapeHtml(o.id)}</div>
+          <div class="selected-id-row">
+            <span class="detail-title">${escapeHtml(o.id)}</span>
+            ${renderOrderHeaderFlags(o)}
+          </div>
           <div class="detail-meta">${escapeHtml(o.recipient)} (${escapeHtml(o.destination)})</div>
         </div>
       </div>
@@ -1124,12 +1198,59 @@ function renderOrderDetail() {
       </div>
 
       <div class="detail-section">
-        <div class="detail-section-title">Shipping Address</div>
-        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line1)}</div>
-        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line2)}</div>
-        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}</div>
-        <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.country)}</div>
-        <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.shippingAddress.phone)}</div>
+        <div class="detail-section-head">
+          <div class="detail-section-title">Shipping Address</div>
+          <div style="display:inline-flex;align-items:center;gap:8px;">
+            ${orderAddressOverrides.has(o.id) ? `<span class="address-verified-badge">Address updated</span>` : ""}
+            ${!isEditingAddressManually ? `<button type="button" class="toolbar-link-btn" id="toggleManualAddressBtn">Edit manually</button>` : ""}
+          </div>
+        </div>
+        ${
+          isEditingAddressManually
+            ? `<div class="address-edit-form">
+                <input type="text" id="editAddrLine1" class="address-edit-input" placeholder="Address line 1" value="${escapeHtml(detailsMeta.shippingAddress.line1)}" aria-label="Address line 1" />
+                <input type="text" id="editAddrLine2" class="address-edit-input" placeholder="Apt, Suite, Unit (optional)" value="${escapeHtml(detailsMeta.shippingAddress.line2 || "")}" aria-label="Address line 2" />
+                <input type="text" id="editAddrCityStateZip" class="address-edit-input" placeholder="City, State, ZIP" value="${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}" aria-label="City, State and ZIP" />
+                <input type="text" id="editAddrCountry" class="address-edit-input" placeholder="Country" value="${escapeHtml(detailsMeta.shippingAddress.country)}" aria-label="Country" />
+                <input type="text" id="editAddrPhone" class="address-edit-input" placeholder="Phone" value="${escapeHtml(detailsMeta.shippingAddress.phone)}" aria-label="Phone" />
+                <div class="address-edit-actions">
+                  <button type="button" class="address-apply-btn" id="saveManualAddressBtn">Save Address</button>
+                  <button type="button" class="view-btn" id="cancelManualAddressBtn">Cancel</button>
+                </div>
+              </div>`
+            : `
+              <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line1)}</div>
+              ${detailsMeta.shippingAddress.line2 ? `<div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line2)}</div>` : ""}
+              <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}</div>
+              <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.country)}</div>
+              <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.shippingAddress.phone)}</div>
+              ${
+                hasOrderAddressError(o)
+                  ? (() => {
+                      const issue = getOrderAddressIssue(o);
+                      return `
+                        <div class="address-issue-card">
+                          <div class="address-issue-head">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+                            <span>Address error detected</span>
+                          </div>
+                          <div class="address-issue-reason">${escapeHtml(issue.reason)}</div>
+                          <div class="address-suggested-box">
+                            <div class="address-suggested-label">Suggested address</div>
+                            <div>${escapeHtml(issue.suggested.line1)}${issue.suggested.line2 ? `, ${escapeHtml(issue.suggested.line2)}` : ""}</div>
+                            <div>${escapeHtml(issue.suggested.cityStateZip)}, ${escapeHtml(issue.suggested.country)}</div>
+                          </div>
+                          <div class="address-issue-actions">
+                            <button type="button" class="address-apply-btn" id="applySuggestedAddressBtn">Apply Suggested Address</button>
+                            <button type="button" class="view-btn" id="openManualAddressBtn">Edit Manually</button>
+                          </div>
+                        </div>
+                      `;
+                    })()
+                  : ""
+              }
+            `
+        }
       </div>
 
       ${renderOrderNotes(o)}
@@ -1169,23 +1290,100 @@ function renderOrderDetail() {
           <span>$${orderTotal.toFixed(2)}</span>
         </div>
       </div>
-
-      <div class="drawer-actions-row">
-        <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
-        <button type="button" class="primary-btn" id="toggleFromViewBtn">
-          ${isSelected ? "Remove from selection" : "+ Add to selection"}
-        </button>
-      </div>
     </div>
   `;
 
+  orderDetailFooter.innerHTML = `
+    <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
+    <button type="button" class="primary-btn" id="toggleFromViewBtn" ${isOrderLockedByOther(o.id) || hasOrderAddressError(o) ? "disabled" : ""}>
+      ${isOrderLockedByOther(o.id) ? "Locked by another picker" : hasOrderAddressError(o) ? "Fix address to process" : "Process Order"}
+    </button>
+  `;
+
+  const toggleManualAddressBtn = document.getElementById("toggleManualAddressBtn");
+  if (toggleManualAddressBtn) {
+    toggleManualAddressBtn.onclick = () => {
+      isEditingAddressManually = true;
+      renderOrderDetail();
+    };
+  }
+
+  const openManualAddressBtn = document.getElementById("openManualAddressBtn");
+  if (openManualAddressBtn) {
+    openManualAddressBtn.onclick = () => {
+      isEditingAddressManually = true;
+      renderOrderDetail();
+    };
+  }
+
+  const cancelManualAddressBtn = document.getElementById("cancelManualAddressBtn");
+  if (cancelManualAddressBtn) {
+    cancelManualAddressBtn.onclick = () => {
+      isEditingAddressManually = false;
+      renderOrderDetail();
+    };
+  }
+
+  const applySuggestedAddressBtn = document.getElementById("applySuggestedAddressBtn");
+  if (applySuggestedAddressBtn) {
+    applySuggestedAddressBtn.onclick = () => {
+      const issue = getOrderAddressIssue(o);
+      if (!issue) return;
+      orderAddressOverrides.set(o.id, { ...issue.suggested });
+      isEditingAddressManually = false;
+      toast("Suggested shipping address applied.");
+      renderOrderDetail();
+      renderOrders();
+    };
+  }
+
+  const saveManualAddressBtn = document.getElementById("saveManualAddressBtn");
+  if (saveManualAddressBtn) {
+    saveManualAddressBtn.onclick = () => {
+      const line1 = document.getElementById("editAddrLine1").value.trim();
+      const line2 = document.getElementById("editAddrLine2").value.trim();
+      const cityStateZip = document.getElementById("editAddrCityStateZip").value.trim();
+      const country = document.getElementById("editAddrCountry").value.trim();
+      const phone = document.getElementById("editAddrPhone").value.trim();
+      if (!line1 || !cityStateZip) {
+        toast("Address line 1 and City, State & ZIP are required.");
+        return;
+      }
+      orderAddressOverrides.set(o.id, {
+        line1,
+        line2,
+        cityStateZip,
+        country: country || "United States",
+        phone: phone || detailsMeta.shippingAddress.phone
+      });
+      isEditingAddressManually = false;
+      toast("Shipping address updated.");
+      renderOrderDetail();
+      renderOrders();
+    };
+  }
+
   document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
   document.getElementById("toggleFromViewBtn").onclick = () => {
-    if (selected.has(o.id)) {
-      deselectOrder(o.id);
-    } else {
-      selectOrder(o.id);
+    if (isOrderLockedByOther(o.id)) {
+      const claim = getOrderClaim(o.id);
+      toast(`Order ${o.id} is claimed by ${claim?.picker || "another picker"}.`);
+      return;
     }
+    if (hasOrderAddressError(o)) {
+      toast("Fix the shipping address error before processing this order.");
+      return;
+    }
+    if (!getOrderClaim(o.id)) {
+      claimOrder(o.id, CURRENT_PICKER);
+    }
+    if (processMode === "single") {
+      clearAllSelectedOrders();
+    }
+    selectOrder(o.id);
+    expandedOrders.add(o.id);
+    focusedOrderId = o.id;
+    pickingMode = false;
     closeOrderDetail();
     renderOrders();
   };
@@ -1243,7 +1441,9 @@ function renderRight() {
   );
   const focusNavList =
     processMode === "single"
-      ? getFilteredOrders().filter((x) => !isOrderLockedByOther(x.id))
+      ? getFilteredOrders().filter(
+          (x) => !isOrderLockedByOther(x.id) && !hasOrderAddressError(x)
+        )
       : list;
   if (focusedOrderId && !selected.has(focusedOrderId)) {
     focusedOrderId = null;
@@ -1338,10 +1538,6 @@ function renderRight() {
         const focusLocked = Boolean(
           focusClaim && focusClaim.picker !== CURRENT_PICKER
         );
-        const hasOrderNote = o.channel !== "Amazon" && Boolean(o.orderNote);
-        const hasGiftWrap = shipments.some((s) =>
-          s.items.some((p) => p.giftWrap || p.giftMessage)
-        );
 
         return `
             <article class="selected-card ${effectiveCollapsed ? "is-collapsed" : ""} ${isFocused ? "is-focused" : ""}">
@@ -1356,18 +1552,7 @@ function renderRight() {
                   <div>
                     <div class="selected-id-row">
                       <span class="selected-id">${escapeHtml(o.id)}</span>
-                      ${hasOrderNote
-            ? `<span class="order-head-flag is-note" title="Order note: ${escapeHtml(o.orderNote)}" aria-label="Has order note">
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" /><path d="M15 3v4a2 2 0 0 0 2 2h4" /><path d="M7 13h10" /><path d="M7 17h6" /></svg>
-                            </span>`
-            : ""
-          }
-                      ${hasGiftWrap
-            ? `<span class="order-head-flag is-gift" title="Gift wrap or gift message requested" aria-label="Has gift wrap">
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
-                            </span>`
-            : ""
-          }
+                      ${renderOrderHeaderFlags(o, shipments.flatMap((s) => s.items))}
                     </div>
                     <div class="selected-customer">${escapeHtml(o.recipient)} · ${escapeHtml(o.channel)}</div>
                   </div>
@@ -1402,7 +1587,7 @@ function renderRight() {
                             ? `<button type="button" class="view-btn claim-btn is-locked focus-claim-btn" disabled>Locked</button>`
                             : focusClaimedByMe
                               ? `<button type="button" class="view-btn claim-btn is-release focus-claim-btn" data-focus-release="${escapeHtml(o.id)}" title="Reserved for ${formatClaimRemaining(focusClaim.remainingMs)}">Release (${formatClaimRemaining(focusClaim.remainingMs)})</button>`
-                              : `<button type="button" class="view-btn claim-btn focus-claim-btn" data-focus-claim="${escapeHtml(o.id)}">Claim</button>`
+                              : ""
                           }
                           <button
                             type="button"
@@ -2226,12 +2411,8 @@ clearAllBtn.addEventListener("click", () => {
 
 selectAllBtn.addEventListener("click", () => {
   const claimable = getFilteredOrders().filter(
-    (o) => getOrderClaim(o.id)?.picker === CURRENT_PICKER
+    (o) => !isOrderLockedByOther(o.id) && !hasOrderAddressError(o)
   );
-  if (!claimable.length) {
-    toast("Claim one or more orders first to select them.");
-    return;
-  }
   const allSelected =
     claimable.length > 0 &&
     claimable.every((o) => selected.has(o.id));
@@ -2239,6 +2420,9 @@ selectAllBtn.addEventListener("click", () => {
     if (allSelected) {
       deselectOrder(o.id);
     } else {
+      if (!getOrderClaim(o.id)) {
+        claimOrder(o.id, CURRENT_PICKER);
+      }
       selectOrder(o.id);
     }
   });
@@ -2364,6 +2548,7 @@ detailPrevBtn.addEventListener("click", () => {
   const idx = navList.findIndex((x) => x.id === activeView);
   if (idx > 0) {
     activeView = navList[idx - 1].id;
+    isEditingAddressManually = false;
     renderOrderDetail();
   }
 });
@@ -2373,9 +2558,11 @@ detailNextBtn.addEventListener("click", () => {
   const idx = navList.findIndex((x) => x.id === activeView);
   if (idx === -1) {
     activeView = navList[0].id;
+    isEditingAddressManually = false;
     renderOrderDetail();
   } else if (idx < navList.length - 1) {
     activeView = navList[idx + 1].id;
+    isEditingAddressManually = false;
     renderOrderDetail();
   }
 });
@@ -2737,21 +2924,6 @@ perPageSelect.addEventListener("change", (event) => {
   state.perPage = Number(event.target.value);
   state.page = 1;
   renderOrders();
-});
-
-bulkAssignBtn.addEventListener("click", () => {
-  if (selected.size === 0) return;
-  let count = 0;
-  selected.forEach((orderId) => {
-    if (!isOrderLockedByOther(orderId)) {
-      claimOrder(orderId, CURRENT_PICKER);
-      count += 1;
-    }
-  });
-  if (count > 0) {
-    toast(`${count} order${count === 1 ? "" : "s"} claimed for 1 hour.`);
-    renderOrders();
-  }
 });
 
 function openAssignModal(target) {
