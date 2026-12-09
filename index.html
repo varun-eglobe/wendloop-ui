@@ -132,7 +132,13 @@
                 </p>
               </div>
 
-              <div class="fulfilled-status-widget" aria-label="Orders fulfilled summary">
+              <div class="page-header-right">
+                <div class="process-mode-toggle" id="processModeToggle" role="group" aria-label="Order processing mode">
+                  <button type="button" class="mode-toggle-btn is-active" data-process-mode="batch" aria-pressed="true">Batch Process</button>
+                  <button type="button" class="mode-toggle-btn" data-process-mode="single" aria-pressed="false">Single Order</button>
+                </div>
+
+                <div class="fulfilled-status-widget" aria-label="Orders fulfilled summary">
                 <div class="fulfilled-metric">
                   <span class="fulfilled-icon" aria-hidden="true">&#10003;</span>
                   <div class="fulfilled-text">
@@ -159,6 +165,7 @@
                     <input type="date" id="fulfilledEndDate" class="fulfilled-date-input" aria-label="To date" />
                   </div>
                 </div>
+              </div>
               </div>
             </div>
 
@@ -347,6 +354,16 @@
       </label>
       <span id="allProductsCountPill" class="selected-pill">0 items</span>
     </div>
+    <div id="allProductsProgressWrap" class="modal-progress-wrap">
+      <div class="modal-progress-meta">
+        <span id="allProductsProgressLabel" class="modal-progress-label">0 / 0 units picked</span>
+        <span id="allProductsProgressPct" class="modal-progress-pct">0%</span>
+      </div>
+      <div class="modal-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+        id="allProductsProgressBar">
+        <div id="allProductsProgressFill" class="modal-progress-fill" style="width: 0%;"></div>
+      </div>
+    </div>
     <div id="allProductsBody" class="modal-body"></div>
     <div class="modal-footer">
       <button type="button" id="closeAllProductsFooterBtn" class="secondary-btn">Close</button>
@@ -456,7 +473,6 @@
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 11.3 2 22l10.7-3.79" /><path d="M4 3h.01" /><path d="M22 8h.01" /><path d="M15 2h.01" /><path d="M22 20h.01" /><path d="m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12v0c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10" /><path d="m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11v0c-.11.7-.72 1.22-1.43 1.22H17" /><path d="m11 2 .33.82c.34.86-.2 1.82-1.11 1.98v0C9.52 4.9 9 5.52 9 6.23V7" /><path d="M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z" /></svg>
     </div>
     <h3 id="allPickedTitle" class="all-picked-title">All Products Picked!</h3>
-    <p id="allPickedText" class="all-picked-text"></p>
   </div>
 
   <!-- Clear Selection Confirmation Modal -->
