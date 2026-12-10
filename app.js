@@ -473,6 +473,10 @@ const SKU_PRICES = {
 const ORDER_ADDRESS_ISSUES = {
   "#10482": {
     reason: "Unverified street suffix & ZIP code mismatch",
+    issues: [
+      "Unverified street suffix",
+      "ZIP code mismatch"
+    ],
     original: {
       line1: "742 Oakridg Blvd",
       line2: "Suite 4",
@@ -490,6 +494,10 @@ const ORDER_ADDRESS_ISSUES = {
   },
   "112-7745103-2286401": {
     reason: "Missing unit number & abbreviated street name",
+    issues: [
+      "Missing unit number",
+      "Abbreviated street name"
+    ],
     original: {
       line1: "88 Pine St.",
       line2: "",
@@ -732,9 +740,7 @@ function selectOrder(orderId) {
   }
 }
 
-function deselectOrder(orderId) {
-  selected.delete(orderId);
-  orderNumbers.delete(orderId);
+function resetOrderFulfillmentState(orderId) {
   expandedOrders.delete(orderId);
   if (focusedOrderId === orderId) focusedOrderId = null;
   [...pickedProducts].forEach((k) => {
@@ -746,6 +752,12 @@ function deselectOrder(orderId) {
   [...shipmentBoxes.keys()].forEach((k) => {
     if (k.startsWith(`${orderId}::`)) shipmentBoxes.delete(k);
   });
+}
+
+function deselectOrder(orderId) {
+  selected.delete(orderId);
+  orderNumbers.delete(orderId);
+  resetOrderFulfillmentState(orderId);
 }
 
 function clearAllSelectedOrders() {
@@ -889,10 +901,13 @@ function claimOrder(orderId, picker = CURRENT_PICKER) {
 function releaseOrderClaim(orderId) {
   const prev = orderClaims.get(orderId);
   orderClaims.delete(orderId);
+  selected.delete(orderId);
+  orderNumbers.delete(orderId);
+  resetOrderFulfillmentState(orderId);
   addOrderLog(orderId, {
     action: "Claim Released",
     actor: prev?.picker || CURRENT_PICKER,
-    detail: "Order returned to available listing",
+    detail: "Order returned to available listing and picking/box/carrier selections were reset",
     type: "release"
   });
 }
@@ -1257,11 +1272,9 @@ function renderOrders() {
             : isClaimedByMe
               ? `<div class="order-card-claim is-claimed-by-me">Claimed by <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
               : `<div class="order-card-claim is-unclaimed"></div>`;
-        const claimActionBtnHtml = isLocked
-          ? `<button type="button" class="view-btn claim-btn is-locked" disabled title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})">Locked</button>`
-          : isClaimedByMe
-            ? `<button type="button" class="view-btn claim-btn is-release" data-release="${escapeHtml(order.id)}">Release</button>`
-            : "";
+        const claimActionBtnHtml = isClaimedByMe
+          ? `<button type="button" class="view-btn claim-btn is-release" data-release="${escapeHtml(order.id)}">Release</button>`
+          : "";
 
         return `
           <article class="order-card ${(isSelected && processMode === "batch") || isMergeChecked ? "is-selected" : ""} ${isLocked ? "is-locked" : ""} ${hasAddressError ? "has-address-error" : ""}">
@@ -1277,6 +1290,15 @@ function renderOrders() {
             <div class="order-card-main" data-order-id="${escapeHtml(order.id)}">
               <div class="order-card-id-row">
                 <span class="order-card-id">${escapeHtml(order.id)}</span>
+                ${isLocked
+                  ? `<span class="order-locked-icon" title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})" aria-label="Locked by ${escapeHtml(claim.picker)}">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                    </span>`
+                  : ""
+                }
                 ${renderOrderHeaderFlags(order, order.labelPrinted ? order.items : remainingShipments.flatMap((s) => s.items))}
                 ${isPartiallyShipped
             ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
@@ -1361,7 +1383,7 @@ function renderOrders() {
       }
       const orderObj = ORDERS.find((x) => x.id === orderId);
       if (orderObj && hasOrderAddressError(orderObj)) {
-        toast(`Order ${orderId} has an address error. Open View to fix it first.`);
+        showOrder(orderId);
         return;
       }
       if (processMode === "single") {
@@ -1527,8 +1549,28 @@ function renderOrderDetail() {
           <div class="detail-section-title">Shipping Address</div>
           ${orderAddressOverrides.has(o.id) ? `<span class="address-verified-badge">Address updated</span>` : ""}
         </div>
-        ${isEditingAddressManually
-      ? `<div class="address-edit-form">
+        ${(() => {
+          const issue = hasOrderAddressError(o) ? getOrderAddressIssue(o) : null;
+          const issueAlertHtml = issue
+            ? `
+              <div class="address-issue-alert">
+                <div class="address-issue-head">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
+                  <span>Address error detected</span>
+                </div>
+                <ul class="address-issue-list">
+                  ${(issue.issues || [issue.reason])
+                    .map((point) => `<li>${escapeHtml(point)}</li>`)
+                    .join("")}
+                </ul>
+              </div>
+            `
+            : "";
+
+          if (isEditingAddressManually) {
+            return `
+              ${issueAlertHtml}
+              <div class="address-edit-form">
                 <input type="text" id="editAddrLine1" class="address-edit-input" placeholder="Address line 1" value="${escapeHtml(detailsMeta.shippingAddress.line1)}" aria-label="Address line 1" />
                 <input type="text" id="editAddrLine2" class="address-edit-input" placeholder="Apt, Suite, Unit (optional)" value="${escapeHtml(detailsMeta.shippingAddress.line2 || "")}" aria-label="Address line 2" />
                 <input type="text" id="editAddrCityStateZip" class="address-edit-input" placeholder="City, State, ZIP" value="${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}" aria-label="City, State and ZIP" />
@@ -1538,39 +1580,35 @@ function renderOrderDetail() {
                   <button type="button" class="address-apply-btn" id="saveManualAddressBtn">Save Address</button>
                   <button type="button" class="view-btn" id="cancelManualAddressBtn">Cancel</button>
                 </div>
-              </div>`
-      : `
-              <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line1)}</div>
-              ${detailsMeta.shippingAddress.line2 ? `<div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line2)}</div>` : ""}
-              <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}</div>
-              <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.country)}</div>
-              <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.shippingAddress.phone)}</div>
-              ${hasOrderAddressError(o)
-        ? (() => {
-          const issue = getOrderAddressIssue(o);
+              </div>
+            `;
+          }
+
           return `
-                        <div class="address-issue-card">
-                          <div class="address-issue-head">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
-                            <span>Address error detected</span>
-                          </div>
-                          <div class="address-issue-reason">${escapeHtml(issue.reason)}</div>
-                          <div class="address-suggested-box">
-                            <div class="address-suggested-label">Suggested address</div>
-                            <div>${escapeHtml(issue.suggested.line1)}${issue.suggested.line2 ? `, ${escapeHtml(issue.suggested.line2)}` : ""}</div>
-                            <div>${escapeHtml(issue.suggested.cityStateZip)}, ${escapeHtml(issue.suggested.country)}</div>
-                          </div>
-                          <div class="address-issue-actions">
-                            <button type="button" class="address-apply-btn" id="applySuggestedAddressBtn">Apply Suggested Address</button>
-                            <button type="button" class="view-btn" id="openManualAddressBtn">Edit Manually</button>
-                          </div>
-                        </div>
-                      `;
-        })()
-        : ""
-      }
-            `
-    }
+            <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line1)}</div>
+            ${detailsMeta.shippingAddress.line2 ? `<div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line2)}</div>` : ""}
+            <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}</div>
+            <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.country)}</div>
+            <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.shippingAddress.phone)}</div>
+            ${issueAlertHtml}
+            ${issue
+              ? `
+                <div class="address-issue-card">
+                  <div class="address-suggested-box">
+                    <div class="address-suggested-label">Suggested address</div>
+                    <div>${escapeHtml(issue.suggested.line1)}${issue.suggested.line2 ? `, ${escapeHtml(issue.suggested.line2)}` : ""}</div>
+                    <div>${escapeHtml(issue.suggested.cityStateZip)}, ${escapeHtml(issue.suggested.country)}</div>
+                  </div>
+                  <div class="address-issue-actions">
+                    <button type="button" class="address-apply-btn" id="applySuggestedAddressBtn">Apply Suggested Address</button>
+                    <button type="button" class="view-btn" id="openManualAddressBtn">Edit Manually</button>
+                  </div>
+                </div>
+              `
+              : ""
+            }
+          `;
+        })()}
       </div>
 
       ${renderOrderNotes(o)}
@@ -1959,7 +1997,12 @@ function renderRight() {
                   ${isFocused
             ? `<div class="focus-nav-group">
                           ${focusLocked
-              ? `<button type="button" class="view-btn claim-btn is-locked focus-claim-btn" disabled>Locked</button>`
+              ? `<span class="order-locked-icon" title="Reserved by ${escapeHtml(focusClaim.picker)} (${formatClaimRemaining(focusClaim.remainingMs)})" aria-label="Locked by ${escapeHtml(focusClaim.picker)}">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </span>`
               : focusClaimedByMe
                 ? `<button type="button" class="view-btn claim-btn is-release focus-claim-btn" data-focus-release="${escapeHtml(o.id)}" title="Reserved for ${formatClaimRemaining(focusClaim.remainingMs)}">Release (${formatClaimRemaining(focusClaim.remainingMs)})</button>`
                 : ""

@@ -1213,6 +1213,14 @@ body.is-single-mode .selected-card-head .remove-btn {
   background-color: #dbeafe;
 }
 
+.order-locked-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #b45309;
+  flex-shrink: 0;
+}
+
 .claim-btn.is-locked,
 .claim-btn:disabled {
   opacity: 0.55;
@@ -2835,12 +2843,24 @@ body.is-single-mode .selected-card-head .remove-btn {
   align-items: center;
 }
 
-.address-issue-card {
-  margin-top: 10px;
+.address-issue-alert {
+  margin-top: 8px;
   padding: 10px 12px;
   border-radius: 8px;
   background-color: #fef2f2;
   border: 1px solid #fecaca;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.address-issue-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2855,9 +2875,19 @@ body.is-single-mode .selected-card-head .remove-btn {
   color: #b91c1c;
 }
 
-.address-issue-reason {
+.address-issue-reason,
+.address-issue-list {
   font-size: 12px;
   color: #991b1b;
+}
+
+.address-issue-list {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .address-suggested-box {
