@@ -61,6 +61,26 @@
           <!-- Left Side Menu -->
           <aside class="side-menu" aria-label="Order views">
             <nav class="side-menu-nav" id="sideMenuNav">
+              <button type="button" id="fullscreenContentBtn" class="fullscreen-toggle-btn"
+                title="Expand main content full screen" aria-label="Expand main content full screen"
+                aria-pressed="false">
+                <svg class="fullscreen-icon-expand" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                  aria-hidden="true">
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" y1="3" x2="14" y2="10" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+                <svg class="fullscreen-icon-exit" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                  aria-hidden="true">
+                  <polyline points="4 14 10 14 10 20" />
+                  <polyline points="20 10 14 10 14 4" />
+                  <line x1="14" y1="10" x2="21" y2="3" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
+                </svg>
+              </button>
               <button type="button" class="side-menu-item is-active" data-order-view="ready" aria-current="page">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -143,7 +163,7 @@
                       <path d="m3.3 7 8.7 5 8.7-5" />
                       <path d="M12 22V12" />
                     </svg>
-                    <span>Individual Order</span>
+                    <span>Order Processing</span>
                   </button>
                   <button type="button" class="mode-toggle-btn" data-process-mode="batch" aria-pressed="false">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -164,7 +184,7 @@
                       <path d="m12 8 4.74-2.85" />
                       <path d="M12 13.5V8" />
                     </svg>
-                    <span>Batch Process</span>
+                    <span>Batch Processing</span>
                   </button>
                 </div>
 
@@ -196,27 +216,6 @@
                     </div>
                   </div>
                 </div>
-
-                <button type="button" id="fullscreenContentBtn" class="fullscreen-toggle-btn"
-                  title="Expand main content full screen" aria-label="Expand main content full screen"
-                  aria-pressed="false">
-                  <svg class="fullscreen-icon-expand" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                    aria-hidden="true">
-                    <polyline points="15 3 21 3 21 9" />
-                    <polyline points="9 21 3 21 3 15" />
-                    <line x1="21" y1="3" x2="14" y2="10" />
-                    <line x1="3" y1="21" x2="10" y2="14" />
-                  </svg>
-                  <svg class="fullscreen-icon-exit" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                    aria-hidden="true">
-                    <polyline points="4 14 10 14 10 20" />
-                    <polyline points="20 10 14 10 14 4" />
-                    <line x1="14" y1="10" x2="21" y2="3" />
-                    <line x1="3" y1="21" x2="10" y2="14" />
-                  </svg>
-                </button>
               </div>
             </div>
 
@@ -297,7 +296,8 @@
                     <span class="selected-pill" id="availableCount">12 available</span>
                   </div>
                   <div class="panel-top-actions">
-                    <button type="button" id="mergeOrdersBtn" class="view-btn merge-orders-btn" hidden>Merge Orders</button>
+                    <button type="button" id="mergeOrdersBtn" class="view-btn merge-orders-btn" hidden>Merge
+                      Orders</button>
                     <button type="button" id="selectAllBtn" class="toolbar-link-btn">Select all</button>
                   </div>
                 </div>
@@ -565,13 +565,15 @@
 
   <!-- Merge Orders Modal -->
   <div id="mergeBackdrop" class="modal-backdrop" hidden></div>
-  <div id="mergeModal" class="products-modal merge-modal" role="dialog" aria-modal="true" aria-labelledby="mergeModalTitle" hidden>
+  <div id="mergeModal" class="products-modal merge-modal" role="dialog" aria-modal="true"
+    aria-labelledby="mergeModalTitle" hidden>
     <div class="modal-header">
       <div>
         <h2 id="mergeModalTitle" class="offcanvas-title">Merge Customer Orders</h2>
         <p id="mergeModalSubtitle" class="offcanvas-subtitle"></p>
       </div>
-      <button type="button" id="closeMergeModalBtn" class="offcanvas-close-btn" aria-label="Close modal">&times;</button>
+      <button type="button" id="closeMergeModalBtn" class="offcanvas-close-btn"
+        aria-label="Close modal">&times;</button>
     </div>
     <div id="mergeModalBody" class="merge-modal-body"></div>
     <div class="modal-footer assign-modal-footer">

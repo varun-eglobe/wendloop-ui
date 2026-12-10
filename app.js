@@ -1256,7 +1256,7 @@ function renderOrders() {
             ? `<div class="order-card-claim is-locked-by-other">Claimed by <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
             : isClaimedByMe
               ? `<div class="order-card-claim is-claimed-by-me">Claimed by <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
-              : `<div class="order-card-claim is-unclaimed">Available to claim</div>`;
+              : `<div class="order-card-claim is-unclaimed"></div>`;
         const claimActionBtnHtml = isLocked
           ? `<button type="button" class="view-btn claim-btn is-locked" disabled title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})">Locked</button>`
           : isClaimedByMe
@@ -3743,7 +3743,10 @@ function openMergeModal() {
     return;
   }
 
-  selectedMergeAddressOrderId = ordersToMerge[0].id;
+  if (!selectedMergeAddressOrderId || !ordersToMerge.some((o) => o.id === selectedMergeAddressOrderId)) {
+    selectedMergeAddressOrderId = ordersToMerge[0].id;
+  }
+  const canRemoveOrder = ordersToMerge.length > 2;
   const orderIdsText = ordersToMerge.map((o) => o.id).join(", ");
   const channelsText = [...new Set(ordersToMerge.map((o) => o.channel))].join(" + ");
   const warehousesText = [...new Set(ordersToMerge.map((o) => o.warehouse))].join(", ");
@@ -3772,82 +3775,105 @@ function openMergeModal() {
     });
   });
 
+  const customerInitials = customerName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+
   mergeModalSubtitle.textContent = `${ordersToMerge.length} orders for ${customerName} will be combined into a single shipment pack`;
 
   mergeModalBody.innerHTML = `
-    <div>
-      <h3 class="merge-section-title">Common Order Details</h3>
-      <div class="merge-summary-grid">
+    <div class="merge-summary-bar">
+      <div class="merge-summary-customer">
+        <span class="merge-customer-avatar" aria-hidden="true">${escapeHtml(customerInitials)}</span>
         <div class="merge-summary-item">
-          <span class="merge-summary-label">Customer Name</span>
+          <span class="merge-summary-label">Customer</span>
           <span class="merge-summary-value">${escapeHtml(customerName)}</span>
         </div>
-        <div class="merge-summary-item">
-          <span class="merge-summary-label">Order Numbers</span>
-          <span class="merge-summary-value">${escapeHtml(orderIdsText)}</span>
+      </div>
+      <div class="merge-summary-item">
+        <span class="merge-summary-label">Orders (${ordersToMerge.length})</span>
+        <div class="merge-summary-pills">
+          ${ordersToMerge.map((o) => `<span class="merge-summary-pill">${escapeHtml(o.id)}</span>`).join("")}
         </div>
-        <div class="merge-summary-item">
-          <span class="merge-summary-label">Sales Channels</span>
-          <span class="merge-summary-value">${escapeHtml(channelsText)}</span>
-        </div>
-        <div class="merge-summary-item">
-          <span class="merge-summary-label">Total Items</span>
-          <span class="merge-summary-value">${totalQty} ${totalQty === 1 ? "item" : "items"}</span>
-        </div>
-        <div class="merge-summary-item">
-          <span class="merge-summary-label">Warehouses</span>
-          <span class="merge-summary-value">${escapeHtml(warehousesText)}</span>
-        </div>
+      </div>
+      <div class="merge-summary-item">
+        <span class="merge-summary-label">Channels</span>
+        <span class="merge-summary-value">${escapeHtml(channelsText)}</span>
+      </div>
+      <div class="merge-summary-item">
+        <span class="merge-summary-label">Total Pack</span>
+        <span class="merge-summary-value">${totalQty} ${totalQty === 1 ? "item" : "items"}</span>
+      </div>
+      <div class="merge-summary-item">
+        <span class="merge-summary-label">Warehouse</span>
+        <span class="merge-summary-value">${escapeHtml(warehousesText)}</span>
       </div>
     </div>
 
     <div>
-      <h3 class="merge-section-title">Address Comparison Columns (Select Shipping Address)</h3>
+      <h3 class="merge-section-title">Compare Orders &amp; Select Shipping Address</h3>
       <div class="merge-address-grid">
         ${ordersToMerge
           .map((o) => {
             const meta = getOrderDetailsMeta(o);
             const addr = meta.shippingAddress;
             const isChosen = o.id === selectedMergeAddressOrderId;
+            const orderItemCount = o.items.reduce((sum, item) => sum + item.qty, 0);
             return `
               <label class="merge-address-col ${isChosen ? "is-selected" : ""}" data-merge-addr-id="${escapeHtml(o.id)}">
                 <div class="merge-address-col-head">
-                  <span class="merge-address-radio-wrap">
+                  <div class="merge-address-radio-wrap">
                     <input type="radio" name="mergeAddressChoice" value="${escapeHtml(o.id)}" ${isChosen ? "checked" : ""} />
-                    <span>${escapeHtml(o.id)}</span>
+                    <div class="merge-col-id-group">
+                      <span class="merge-col-order-id">${escapeHtml(o.id)}</span>
+                      <span class="merge-col-order-date">${escapeHtml(o.received)}</span>
+                    </div>
+                  </div>
+                  <span class="merge-col-head-right">
+                    <span class="merge-address-channel">${escapeHtml(o.channel)}</span>
+                    ${canRemoveOrder
+                      ? `<button type="button" class="merge-col-remove-btn" data-merge-remove="${escapeHtml(o.id)}" title="Remove ${escapeHtml(o.id)} from merge">Remove</button>`
+                      : ""
+                    }
                   </span>
-                  <span class="merge-address-channel">${escapeHtml(o.channel)}</span>
                 </div>
-                <div class="merge-address-lines">
-                  <div><strong>${escapeHtml(o.recipient)}</strong></div>
-                  <div>${escapeHtml(addr.line1)}</div>
-                  ${addr.line2 ? `<div>${escapeHtml(addr.line2)}</div>` : ""}
-                  <div>${escapeHtml(addr.cityStateZip)}</div>
-                  <div>${escapeHtml(addr.country)}</div>
-                  <div>${escapeHtml(addr.phone)}</div>
+                <div class="merge-address-section">
+                  <div class="merge-address-section-head">
+                    <span class="merge-col-products-title">Shipping Address</span>
+                    ${isChosen ? `<span class="merge-selected-badge">Selected</span>` : ""}
+                  </div>
+                  <div class="merge-address-lines">
+                    <div class="merge-address-name">${escapeHtml(o.recipient)}</div>
+                    <div>${escapeHtml(addr.line1)}${addr.line2 ? `, ${escapeHtml(addr.line2)}` : ""}</div>
+                    <div>${escapeHtml(addr.cityStateZip)}</div>
+                    <div>${escapeHtml(addr.country)}</div>
+                    <div class="merge-address-phone">${escapeHtml(addr.phone)}</div>
+                  </div>
+                </div>
+                <div class="merge-col-products">
+                  <div class="merge-col-products-title">Products (${orderItemCount} ${orderItemCount === 1 ? "item" : "items"})</div>
+                  <div class="merge-items-list">
+                    ${o.items
+                      .map(
+                        (item) => `
+                          <div class="merge-item-row">
+                            <div class="merge-item-info">
+                              <span class="merge-item-name">${escapeHtml(item.name)}</span>
+                              <span class="merge-item-meta">${escapeHtml(item.sku)}</span>
+                            </div>
+                            <span class="merge-item-qty">&times;${item.qty}</span>
+                          </div>
+                        `
+                      )
+                      .join("")}
+                  </div>
                 </div>
               </label>
             `;
           })
-          .join("")}
-      </div>
-    </div>
-
-    <div>
-      <h3 class="merge-section-title">Combined Pack Items (${combinedItemsMap.size} SKUs)</h3>
-      <div class="merge-items-list">
-        ${Array.from(combinedItemsMap.values())
-          .map(
-            (item) => `
-              <div class="merge-item-row">
-                <div class="merge-item-info">
-                  <span class="merge-item-name">${escapeHtml(item.name)}</span>
-                  <span class="merge-item-meta">SKU: ${escapeHtml(item.sku)} · From: ${escapeHtml(item.sources.join(", "))}</span>
-                </div>
-                <span class="merge-item-qty">Qty ${item.qty}</span>
-              </div>
-            `
-          )
           .join("")}
       </div>
     </div>
@@ -3857,8 +3883,33 @@ function openMergeModal() {
     radio.addEventListener("change", () => {
       selectedMergeAddressOrderId = radio.value;
       mergeModalBody.querySelectorAll(".merge-address-col").forEach((col) => {
-        col.classList.toggle("is-selected", col.dataset.mergeAddrId === selectedMergeAddressOrderId);
+        const isNowSelected = col.dataset.mergeAddrId === selectedMergeAddressOrderId;
+        col.classList.toggle("is-selected", isNowSelected);
+        const head = col.querySelector(".merge-address-section-head");
+        if (head) {
+          const existingBadge = head.querySelector(".merge-selected-badge");
+          if (isNowSelected && !existingBadge) {
+            const badge = document.createElement("span");
+            badge.className = "merge-selected-badge";
+            badge.textContent = "Selected";
+            head.appendChild(badge);
+          } else if (!isNowSelected && existingBadge) {
+            existingBadge.remove();
+          }
+        }
       });
+    });
+  });
+
+  mergeModalBody.querySelectorAll("[data-merge-remove]").forEach((btn) => {
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const removeId = btn.dataset.mergeRemove;
+      if (!removeId || mergeSelected.size <= 2) return;
+      mergeSelected.delete(removeId);
+      renderOrders();
+      openMergeModal();
     });
   });
 
