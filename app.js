@@ -22,7 +22,14 @@ const ORDERS = [
     stage: "Picking",
     shipper: "Not assigned",
     tracking: "",
-    shipBy: "1 Dec 2026"
+    shipBy: "1 Dec 2026",
+    shippingAddress: {
+      line1: "4820 S Congress Ave",
+      line2: "Apt 210",
+      cityStateZip: "Austin, TX 78745",
+      country: "United States",
+      phone: "(512) 555-0184"
+    }
   },
   {
     id: "#10482",
@@ -241,7 +248,90 @@ const ORDERS = [
     stage: "Packing",
     shipper: "Not assigned",
     tracking: "",
-    shipBy: "28 Nov 2026"
+    shipBy: "28 Nov 2026",
+    shippingAddress: {
+      line1: "7135 E Camelback Rd",
+      line2: "Suite 140",
+      cityStateZip: "Phoenix, AZ 85018",
+      country: "United States",
+      phone: "(480) 555-0162"
+    }
+  },
+  {
+    id: "#10501",
+    channel: "Shopify",
+    received: "27 Nov 2026, 9:15 AM",
+    recipient: "Maria Chen",
+    destination: "Austin, TX",
+    itemsLabel: "2 items",
+    itemsDetail: "Anker PowerCore 10000 · USB-C Cable 2-Pack",
+    items: [
+      { name: "Anker PowerCore 10000", sku: "ANK-10K", qty: 1 },
+      { name: "USB-C Cable 2-Pack", sku: "USBC-2P", qty: 1 }
+    ],
+    warehouse: "Dallas",
+    merchant: "Northline Home",
+    stage: "Packing",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "29 Nov 2026",
+    shippingAddress: {
+      line1: "4820 South Congress Avenue",
+      line2: "Unit #210",
+      cityStateZip: "Austin, TX 78745-4102",
+      country: "United States",
+      phone: "+1 512-555-0184"
+    }
+  },
+  {
+    id: "#10502",
+    channel: "Shopify",
+    received: "27 Nov 2026, 10:05 AM",
+    recipient: "Lucas Meyer",
+    destination: "Phoenix, AZ",
+    itemsLabel: "1 item",
+    itemsDetail: "Logitech MX Master 3S",
+    items: [
+      { name: "Logitech MX Master 3S", sku: "LG-MX3S", qty: 1 }
+    ],
+    warehouse: "Los Angeles",
+    merchant: "Northline Home",
+    stage: "Packing",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "29 Nov 2026",
+    shippingAddress: {
+      line1: "7135 East Camelback Road",
+      line2: "Ste 140",
+      cityStateZip: "Phoenix, AZ 85018-3210",
+      country: "United States",
+      phone: "480-555-0162"
+    }
+  },
+  {
+    id: "#10503",
+    channel: "WooCommerce",
+    received: "27 Nov 2026, 11:20 AM",
+    recipient: "Maria Chen",
+    destination: "Austin, TX",
+    itemsLabel: "2 items",
+    itemsDetail: "Apple AirTag 4-Pack",
+    items: [
+      { name: "Apple AirTag 4-Pack", sku: "APL-AT4", qty: 2 }
+    ],
+    warehouse: "Dallas",
+    merchant: "Northline Home",
+    stage: "Packing",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "29 Nov 2026",
+    shippingAddress: {
+      line1: "4820 Congress Ave.",
+      line2: "210",
+      cityStateZip: "Austin, TX 78745",
+      country: "USA",
+      phone: "(512) 555-0184"
+    }
   }
 ];
 
@@ -268,7 +358,10 @@ const SKU_LOCATIONS = {
   "KPW-16B": { rack: "A-09", bin: "D-03" },
   "HF-32B": { rack: "B-11", bin: "C-05" },
   "SN-XM5B": { rack: "D-01", bin: "A-02" },
-  "FTV-4KM": { rack: "A-06", bin: "B-19" }
+  "FTV-4KM": { rack: "A-06", bin: "B-19" },
+  "ANK-10K": { rack: "B-03", bin: "A-11" },
+  "LG-MX3S": { rack: "C-07", bin: "D-04" },
+  "APL-AT4": { rack: "A-02", bin: "B-06" }
 };
 
 const SKU_DIMENSIONS = {
@@ -277,7 +370,10 @@ const SKU_DIMENSIONS = {
   "KPW-16B": { l: 8, w: 6, h: 1.5 },
   "HF-32B": { l: 10, w: 4, h: 4 },
   "SN-XM5B": { l: 10, w: 8, h: 4 },
-  "FTV-4KM": { l: 6, w: 4, h: 2 }
+  "FTV-4KM": { l: 6, w: 4, h: 2 },
+  "ANK-10K": { l: 5, w: 3, h: 1.5 },
+  "LG-MX3S": { l: 6, w: 4, h: 3 },
+  "APL-AT4": { l: 4, w: 4, h: 1.5 }
 };
 
 const BOX_CATALOG = [
@@ -368,7 +464,10 @@ const SKU_PRICES = {
   "KPW-16B": 149.99,
   "HF-32B": 39.95,
   "SN-XM5B": 349.00,
-  "FTV-4KM": 59.99
+  "FTV-4KM": 59.99,
+  "ANK-10K": 29.99,
+  "LG-MX3S": 99.99,
+  "APL-AT4": 99.00
 };
 
 const ORDER_ADDRESS_ISSUES = {
@@ -484,7 +583,7 @@ function getOrderDetailsMeta(order) {
   const postal = isUK ? "SW1A 1AA" : isAE ? "00000" : "62704";
   const issue = getOrderAddressIssue(order);
   const overrideAddr = orderAddressOverrides.get(order.id);
-  const shippingAddress = overrideAddr || (issue ? issue.original : {
+  const shippingAddress = overrideAddr || (issue ? issue.original : order.shippingAddress || {
     line1: "1245 Elmwood Avenue",
     line2: "Apt 302",
     cityStateZip: `${order.destination} ${postal}`,
@@ -871,7 +970,43 @@ const nextPageBtn = document.getElementById("nextPageBtn");
 const perPageSelect = document.getElementById("perPageSelect");
 
 const availableCount = document.getElementById("availableCount");
+const mergeOrdersBtn = document.getElementById("mergeOrdersBtn");
 const selectAllBtn = document.getElementById("selectAllBtn");
+const mergeBackdrop = document.getElementById("mergeBackdrop");
+const mergeModal = document.getElementById("mergeModal");
+const mergeModalSubtitle = document.getElementById("mergeModalSubtitle");
+const mergeModalBody = document.getElementById("mergeModalBody");
+const closeMergeModalBtn = document.getElementById("closeMergeModalBtn");
+const cancelMergeBtn = document.getElementById("cancelMergeBtn");
+const confirmMergeBtn = document.getElementById("confirmMergeBtn");
+
+const mergeSelected = new Set();
+let selectedMergeAddressOrderId = null;
+
+function getMergeSelectedOrders() {
+  return Array.from(mergeSelected)
+    .map((id) => ORDERS.find((o) => o.id === id))
+    .filter(Boolean);
+}
+
+function updateMergeButtonState() {
+  if (!mergeOrdersBtn) return;
+  if (processMode !== "single") {
+    mergeOrdersBtn.hidden = true;
+    return;
+  }
+  const ordersToMerge = getMergeSelectedOrders();
+  if (ordersToMerge.length < 2) {
+    mergeOrdersBtn.hidden = true;
+    return;
+  }
+  const firstCustomer = ordersToMerge[0].recipient;
+  const sameCustomer = ordersToMerge.every((o) => o.recipient === firstCustomer);
+  mergeOrdersBtn.hidden = !sameCustomer;
+  if (sameCustomer) {
+    mergeOrdersBtn.textContent = `Merge Orders (${ordersToMerge.length})`;
+  }
+}
 const selectedCount = document.getElementById("selectedCount");
 const rightTitle = document.getElementById("rightTitle");
 const rightSubtitle = document.getElementById("rightSubtitle");
@@ -1075,6 +1210,7 @@ function getFilteredOrders() {
 }
 
 function renderOrders() {
+  updateMergeButtonState();
   const filtered = getFilteredOrders();
   const totalPages = Math.max(1, Math.ceil(filtered.length / state.perPage));
   if (state.page > totalPages) state.page = totalPages;
@@ -1096,6 +1232,7 @@ function renderOrders() {
     orderList.innerHTML = pageItems
       .map((order) => {
         const isSelected = selected.has(order.id);
+        const isMergeChecked = processMode === "single" && mergeSelected.has(order.id);
         const claim = getOrderClaim(order.id);
         const isClaimedByMe = Boolean(claim && claim.picker === CURRENT_PICKER);
         const isLocked = Boolean(claim && claim.picker !== CURRENT_PICKER);
@@ -1127,19 +1264,16 @@ function renderOrders() {
             : "";
 
         return `
-          <article class="order-card ${isSelected && processMode === "batch" ? "is-selected" : ""} ${isLocked ? "is-locked" : ""} ${hasAddressError ? "has-address-error" : ""}">
-            ${processMode === "batch"
-            ? `<input
-                    type="checkbox"
-                    class="row-checkbox"
-                    aria-label="Select ${escapeHtml(order.id)}"
-                    data-select="${escapeHtml(order.id)}"
-                    ${isSelected ? "checked" : ""}
-                    ${isLocked || hasAddressError ? "disabled" : ""}
-                    title="${isLocked ? `Reserved by ${escapeHtml(claim.picker)}` : hasAddressError ? "Fix address error in View before processing" : "Select order (claims for 1 hour)"}"
-                  />`
-            : ""
-          }
+          <article class="order-card ${(isSelected && processMode === "batch") || isMergeChecked ? "is-selected" : ""} ${isLocked ? "is-locked" : ""} ${hasAddressError ? "has-address-error" : ""}">
+            <input
+              type="checkbox"
+              class="row-checkbox"
+              aria-label="${processMode === "single" ? `Select ${escapeHtml(order.id)} to merge` : `Select ${escapeHtml(order.id)}`}"
+              ${processMode === "single" ? `data-merge-select="${escapeHtml(order.id)}"` : `data-select="${escapeHtml(order.id)}"`}
+              ${(processMode === "single" ? isMergeChecked : isSelected) ? "checked" : ""}
+              ${isLocked || hasAddressError || order.labelPrinted ? "disabled" : ""}
+              title="${isLocked ? `Reserved by ${escapeHtml(claim.picker)}` : hasAddressError ? "Fix address error in View before processing" : order.labelPrinted ? "Label already printed" : processMode === "single" ? "Select orders from the same customer to merge" : "Select order (claims for 1 hour)"}"
+            />
             <div class="order-card-main" data-order-id="${escapeHtml(order.id)}">
               <div class="order-card-id-row">
                 <span class="order-card-id">${escapeHtml(order.id)}</span>
@@ -1169,6 +1303,24 @@ function renderOrders() {
       })
       .join("");
   }
+
+  orderList.querySelectorAll("[data-merge-select]").forEach((el) => {
+    el.addEventListener("change", () => {
+      const orderId = el.dataset.mergeSelect;
+      if (!orderId) return;
+      if (el.checked) {
+        const orderObj = ORDERS.find((x) => x.id === orderId);
+        const existing = getMergeSelectedOrders();
+        if (existing.length > 0 && orderObj && existing[0].recipient !== orderObj.recipient) {
+          toast(`Select orders for ${existing[0].recipient} to merge together.`);
+        }
+        mergeSelected.add(orderId);
+      } else {
+        mergeSelected.delete(orderId);
+      }
+      renderOrders();
+    });
+  });
 
   orderList.querySelectorAll("[data-select]").forEach((el) => {
     el.addEventListener("change", () => {
@@ -1213,7 +1365,7 @@ function renderOrders() {
         return;
       }
       if (processMode === "single") {
-        if (!getOrderClaim(orderId)) {
+        if (!orderObj?.labelPrinted && !getOrderClaim(orderId)) {
           claimOrder(orderId, CURRENT_PICKER);
         }
         clearSingleSelectionOnly();
@@ -1708,20 +1860,24 @@ function renderRight() {
     <div class="selected-list">
       ${list
       .map((o, orderIdx) => {
-        const shipments = getOrderShipments(o);
+        const shipments = o.labelPrinted
+          ? getAllOrderShipments(o)
+          : getOrderShipments(o);
         const hasMultipleShipments = shipments.length > 1;
         const isCollapsed = !expandedOrders.has(o.id);
         const allOrderItems = shipments.flatMap((s) =>
           s.items.map((p) => `${o.id}::${s.id}::${p.sku}`)
         );
         const totalItemsCount = allOrderItems.length;
-        const pickedItemsCount = allOrderItems.filter((k) =>
-          pickedProducts.has(k)
-        ).length;
+        const pickedItemsCount = o.labelPrinted
+          ? totalItemsCount
+          : allOrderItems.filter((k) => pickedProducts.has(k)).length;
         const totalShipments = shipments.length;
-        const readyShipmentsCount = shipments.filter((s) =>
-          Boolean(getShipmentSettings(o, s).carrier)
-        ).length;
+        const readyShipmentsCount = o.labelPrinted
+          ? totalShipments
+          : shipments.filter((s) =>
+              Boolean(getShipmentSettings(o, s).carrier)
+            ).length;
         const orderCarriersReady =
           totalShipments > 0 && readyShipmentsCount === totalShipments;
         const shipmentStatusClass = orderCarriersReady
@@ -1841,6 +1997,13 @@ function renderRight() {
                 </div>
               </div>
               <div class="selected-card-body ${hasMultipleShipments ? "has-multi-shipments" : ""}" ${effectiveCollapsed ? "hidden" : ""}>
+                ${o.labelPrinted
+                  ? `<div class="printed-order-banner">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>
+                      <span><strong>Label Printed:</strong> All shipments for this order have been processed.</span>
+                    </div>`
+                  : ""
+                }
                 ${renderOrderNotes(o)}
                 ${shipments
             .map((s) => {
@@ -3155,7 +3318,9 @@ confirmPrintBtn.addEventListener("click", () => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    if (!clearSelectionModal.hidden) {
+    if (mergeModal && !mergeModal.hidden) {
+      closeMergeModal();
+    } else if (!clearSelectionModal.hidden) {
       closeClearSelectionModal();
     } else if (!allPickedModal.hidden) {
       closeAllPickedPopup();
@@ -3561,10 +3726,234 @@ if (processModeToggle) {
         b.setAttribute("aria-pressed", String(active));
       });
       clearAllSelectedOrders();
+      mergeSelected.clear();
       focusedOrderId = null;
       pickingMode = false;
       renderOrders();
     });
+  });
+}
+
+function openMergeModal() {
+  const ordersToMerge = getMergeSelectedOrders();
+  if (ordersToMerge.length < 2) return;
+  const customerName = ordersToMerge[0].recipient;
+  if (!ordersToMerge.every((o) => o.recipient === customerName)) {
+    toast("Selected orders must belong to the same customer to merge.");
+    return;
+  }
+
+  selectedMergeAddressOrderId = ordersToMerge[0].id;
+  const orderIdsText = ordersToMerge.map((o) => o.id).join(", ");
+  const channelsText = [...new Set(ordersToMerge.map((o) => o.channel))].join(" + ");
+  const warehousesText = [...new Set(ordersToMerge.map((o) => o.warehouse))].join(", ");
+  const totalQty = ordersToMerge.reduce(
+    (sum, o) => sum + o.items.reduce((iSum, item) => iSum + item.qty, 0),
+    0
+  );
+
+  const combinedItemsMap = new Map();
+  ordersToMerge.forEach((o) => {
+    o.items.forEach((item) => {
+      const existing = combinedItemsMap.get(item.sku);
+      if (existing) {
+        existing.qty += item.qty;
+        if (!existing.sources.includes(o.id)) {
+          existing.sources.push(o.id);
+        }
+      } else {
+        combinedItemsMap.set(item.sku, {
+          name: item.name,
+          sku: item.sku,
+          qty: item.qty,
+          sources: [o.id]
+        });
+      }
+    });
+  });
+
+  mergeModalSubtitle.textContent = `${ordersToMerge.length} orders for ${customerName} will be combined into a single shipment pack`;
+
+  mergeModalBody.innerHTML = `
+    <div>
+      <h3 class="merge-section-title">Common Order Details</h3>
+      <div class="merge-summary-grid">
+        <div class="merge-summary-item">
+          <span class="merge-summary-label">Customer Name</span>
+          <span class="merge-summary-value">${escapeHtml(customerName)}</span>
+        </div>
+        <div class="merge-summary-item">
+          <span class="merge-summary-label">Order Numbers</span>
+          <span class="merge-summary-value">${escapeHtml(orderIdsText)}</span>
+        </div>
+        <div class="merge-summary-item">
+          <span class="merge-summary-label">Sales Channels</span>
+          <span class="merge-summary-value">${escapeHtml(channelsText)}</span>
+        </div>
+        <div class="merge-summary-item">
+          <span class="merge-summary-label">Total Items</span>
+          <span class="merge-summary-value">${totalQty} ${totalQty === 1 ? "item" : "items"}</span>
+        </div>
+        <div class="merge-summary-item">
+          <span class="merge-summary-label">Warehouses</span>
+          <span class="merge-summary-value">${escapeHtml(warehousesText)}</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h3 class="merge-section-title">Address Comparison Columns (Select Shipping Address)</h3>
+      <div class="merge-address-grid">
+        ${ordersToMerge
+          .map((o) => {
+            const meta = getOrderDetailsMeta(o);
+            const addr = meta.shippingAddress;
+            const isChosen = o.id === selectedMergeAddressOrderId;
+            return `
+              <label class="merge-address-col ${isChosen ? "is-selected" : ""}" data-merge-addr-id="${escapeHtml(o.id)}">
+                <div class="merge-address-col-head">
+                  <span class="merge-address-radio-wrap">
+                    <input type="radio" name="mergeAddressChoice" value="${escapeHtml(o.id)}" ${isChosen ? "checked" : ""} />
+                    <span>${escapeHtml(o.id)}</span>
+                  </span>
+                  <span class="merge-address-channel">${escapeHtml(o.channel)}</span>
+                </div>
+                <div class="merge-address-lines">
+                  <div><strong>${escapeHtml(o.recipient)}</strong></div>
+                  <div>${escapeHtml(addr.line1)}</div>
+                  ${addr.line2 ? `<div>${escapeHtml(addr.line2)}</div>` : ""}
+                  <div>${escapeHtml(addr.cityStateZip)}</div>
+                  <div>${escapeHtml(addr.country)}</div>
+                  <div>${escapeHtml(addr.phone)}</div>
+                </div>
+              </label>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+
+    <div>
+      <h3 class="merge-section-title">Combined Pack Items (${combinedItemsMap.size} SKUs)</h3>
+      <div class="merge-items-list">
+        ${Array.from(combinedItemsMap.values())
+          .map(
+            (item) => `
+              <div class="merge-item-row">
+                <div class="merge-item-info">
+                  <span class="merge-item-name">${escapeHtml(item.name)}</span>
+                  <span class="merge-item-meta">SKU: ${escapeHtml(item.sku)} · From: ${escapeHtml(item.sources.join(", "))}</span>
+                </div>
+                <span class="merge-item-qty">Qty ${item.qty}</span>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+    </div>
+  `;
+
+  mergeModalBody.querySelectorAll('input[name="mergeAddressChoice"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      selectedMergeAddressOrderId = radio.value;
+      mergeModalBody.querySelectorAll(".merge-address-col").forEach((col) => {
+        col.classList.toggle("is-selected", col.dataset.mergeAddrId === selectedMergeAddressOrderId);
+      });
+    });
+  });
+
+  mergeBackdrop.hidden = false;
+  mergeModal.hidden = false;
+  syncModalBodyScrollLock();
+}
+
+function closeMergeModal() {
+  if (!mergeBackdrop || !mergeModal) return;
+  mergeBackdrop.hidden = true;
+  mergeModal.hidden = true;
+  syncModalBodyScrollLock();
+}
+
+if (mergeOrdersBtn) {
+  mergeOrdersBtn.addEventListener("click", openMergeModal);
+}
+if (closeMergeModalBtn) {
+  closeMergeModalBtn.addEventListener("click", closeMergeModal);
+}
+if (cancelMergeBtn) {
+  cancelMergeBtn.addEventListener("click", closeMergeModal);
+}
+if (mergeBackdrop) {
+  mergeBackdrop.addEventListener("click", closeMergeModal);
+}
+if (confirmMergeBtn) {
+  confirmMergeBtn.addEventListener("click", () => {
+    const ordersToMerge = getMergeSelectedOrders();
+    if (ordersToMerge.length < 2) {
+      closeMergeModal();
+      return;
+    }
+
+    const primaryOrder = ordersToMerge[0];
+    const addrSourceOrder =
+      ordersToMerge.find((o) => o.id === selectedMergeAddressOrderId) || primaryOrder;
+    const chosenAddress = { ...getOrderDetailsMeta(addrSourceOrder).shippingAddress };
+
+    const mergedItemsMap = new Map();
+    ordersToMerge.forEach((o) => {
+      o.items.forEach((item) => {
+        const existing = mergedItemsMap.get(item.sku);
+        if (existing) {
+          existing.qty += item.qty;
+        } else {
+          mergedItemsMap.set(item.sku, { ...item });
+        }
+      });
+    });
+    const mergedItems = Array.from(mergedItemsMap.values());
+    const totalQty = mergedItems.reduce((sum, i) => sum + i.qty, 0);
+    const mergedId = `MRG-${primaryOrder.id.replace(/^#/, "")}`;
+
+    const mergedOrder = {
+      id: mergedId,
+      channel: [...new Set(ordersToMerge.map((o) => o.channel))].join(" + "),
+      received: primaryOrder.received,
+      recipient: primaryOrder.recipient,
+      destination: addrSourceOrder.destination,
+      itemsLabel: `${totalQty} ${totalQty === 1 ? "item" : "items"}`,
+      itemsDetail: mergedItems.map((i) => i.name).join(" · "),
+      items: mergedItems,
+      warehouse: primaryOrder.warehouse,
+      merchant: primaryOrder.merchant,
+      stage: "Packing",
+      shipper: "Not assigned",
+      tracking: "",
+      shipBy: primaryOrder.shipBy,
+      shippingAddress: chosenAddress,
+      notes: `Merged from orders: ${ordersToMerge.map((o) => o.id).join(", ")}`
+    };
+
+    const mergedIdsSet = new Set(ordersToMerge.map((o) => o.id));
+    for (let i = ORDERS.length - 1; i >= 0; i -= 1) {
+      if (mergedIdsSet.has(ORDERS[i].id)) {
+        ORDERS.splice(i, 1);
+      }
+    }
+    ORDERS.unshift(mergedOrder);
+    orderAddressOverrides.set(mergedId, chosenAddress);
+
+    addOrderLog(
+      mergedId,
+      "Merged Orders",
+      `Combined ${ordersToMerge.map((o) => o.id).join(", ")} into ${mergedId} using address from ${addrSourceOrder.id}`
+    );
+
+    mergeSelected.clear();
+    closeMergeModal();
+    updateFulfilledCount();
+    renderChannelFilter();
+    renderOrders();
+    toast(`Merged ${ordersToMerge.length} orders into ${mergedId}.`);
   });
 }
 

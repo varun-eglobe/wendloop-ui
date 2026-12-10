@@ -297,6 +297,7 @@
                     <span class="selected-pill" id="availableCount">12 available</span>
                   </div>
                   <div class="panel-top-actions">
+                    <button type="button" id="mergeOrdersBtn" class="view-btn merge-orders-btn" hidden>Merge Orders</button>
                     <button type="button" id="selectAllBtn" class="toolbar-link-btn">Select all</button>
                   </div>
                 </div>
@@ -560,6 +561,23 @@
       </svg>
     </div>
     <h3 id="allPickedTitle" class="all-picked-title">Picking Completed</h3>
+  </div>
+
+  <!-- Merge Orders Modal -->
+  <div id="mergeBackdrop" class="modal-backdrop" hidden></div>
+  <div id="mergeModal" class="products-modal merge-modal" role="dialog" aria-modal="true" aria-labelledby="mergeModalTitle" hidden>
+    <div class="modal-header">
+      <div>
+        <h2 id="mergeModalTitle" class="offcanvas-title">Merge Customer Orders</h2>
+        <p id="mergeModalSubtitle" class="offcanvas-subtitle"></p>
+      </div>
+      <button type="button" id="closeMergeModalBtn" class="offcanvas-close-btn" aria-label="Close modal">&times;</button>
+    </div>
+    <div id="mergeModalBody" class="merge-modal-body"></div>
+    <div class="modal-footer assign-modal-footer">
+      <button type="button" id="cancelMergeBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="confirmMergeBtn" class="primary-btn assign-save-btn">Merge &amp; Pack Together</button>
+    </div>
   </div>
 
   <!-- Clear Selection Confirmation Modal -->
