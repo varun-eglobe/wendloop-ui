@@ -539,25 +539,22 @@ function renderOrderHeaderFlags(order, items = order.items) {
   const hasOrderNote = order.channel !== "Amazon" && Boolean(order.orderNote);
   const hasGiftWrap = items.some((p) => p.giftWrap || p.giftMessage);
   const addressIssue = hasOrderAddressError(order) ? getOrderAddressIssue(order) : null;
-  return `${
-    addressIssue
-      ? `<span class="order-head-flag is-address-error" title="Address error: ${escapeHtml(addressIssue.reason)}" aria-label="Address error">
+  return `${addressIssue
+    ? `<span class="order-head-flag is-address-error" title="Address error: ${escapeHtml(addressIssue.reason)}" aria-label="Address error">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><path d="M12 7v4" /><path d="M12 15h.01" /></svg>
         </span>`
-      : ""
-  }${
-    hasOrderNote
+    : ""
+    }${hasOrderNote
       ? `<span class="order-head-flag is-note" title="Order note: ${escapeHtml(order.orderNote)}" aria-label="Has order note">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" /><path d="M15 3v4a2 2 0 0 0 2 2h4" /><path d="M7 13h10" /><path d="M7 17h6" /></svg>
         </span>`
       : ""
-  }${
-    hasGiftWrap
+    }${hasGiftWrap
       ? `<span class="order-head-flag is-gift" title="Gift wrap or gift message requested" aria-label="Has gift wrap">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></svg>
         </span>`
       : ""
-  }`;
+    }`;
 }
 
 const STAGE_CLASS_MAP = {
@@ -673,13 +670,17 @@ function renderOrderStepStatus(order) {
   const allShipments = getAllOrderShipments(order);
   const remaining = getOrderShipments(order);
   const activeShipments = remaining.length ? remaining : allShipments;
+  const isPartiallyShipped = isOrderPartiallyShipped(order);
 
+  const activePickKeys = activeShipments.flatMap((s) =>
+    s.items.map((p) => `${order.id}::${s.id}::${p.sku}`)
+  );
+  const pickedCount = activePickKeys.filter((k) => pickedProducts.has(k)).length;
   const isPickedDone =
     order.labelPrinted ||
-    (activeShipments.length > 0 &&
-      activeShipments.every((s) =>
-        s.items.every((p) => pickedProducts.has(`${order.id}::${s.id}::${p.sku}`))
-      ));
+    (activePickKeys.length > 0 && pickedCount === activePickKeys.length);
+  const isPickedPartial =
+    !isPickedDone && (pickedCount > 0 || isPartiallyShipped);
   const isBoxDone =
     order.labelPrinted ||
     (activeShipments.length > 0 &&
@@ -687,54 +688,64 @@ function renderOrderStepStatus(order) {
         const boxes = getShipmentBoxes(order, s);
         return boxes.length > 0 && boxes.every((b) => Boolean(b.boxId));
       }));
+  const carrierSelectedCount = activeShipments.filter((s) =>
+    Boolean(getShipmentSettings(order, s).carrier)
+  ).length;
   const isCarrierDone =
     order.labelPrinted ||
     (activeShipments.length > 0 &&
-      activeShipments.every((s) => Boolean(getShipmentSettings(order, s).carrier)));
+      carrierSelectedCount === activeShipments.length);
+  const isCarrierPartial =
+    !isCarrierDone && (carrierSelectedCount > 0 || isPartiallyShipped);
   const isPrintDone = Boolean(order.labelPrinted);
+  const isPrintPartial = !isPrintDone && isPartiallyShipped;
 
   const steps = [
     {
       label: "Pick",
-      done: isPickedDone,
-      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>`
+      state: isPickedDone ? "done" : isPickedPartial ? "partial" : "pending",
+      icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="20" y="3.2" width="3.2" height="10.8" rx="1" /><circle cx="21.6" cy="12" r="0.65" fill="currentColor" stroke="none" /><path d="M20 4.3h-1.8c-1.2 0-2.4.2-3.7.7L2 9.8a1.4 1.4 0 0 0 1 2.6l5.8-2.2" /><path d="M7.5 10.7 2.2 13.2a1.4 1.4 0 0 0 1.2 2.5l2.2-1" /><path d="M11.4 8.6 7.6 10.5c-1.1.6-1.6 1.5-1.6 2.8v3.5c0 1.2 1 2 2 2 .6 0 1-.3 1.2-.8-.5-.7-.6-1.4-.6-2.2v-1.8c0-1 .7-1.7 1.8-2.1l1.4-.5c1.5-.2 2.2.8 2.2 2.1 0 1-.6 1.9-1.5 2.9l-1.4 1.6c-.7.8-.5 2 .3 2.6.7.5 1.7.4 2.3-.3l3-3.4c1.1-1.2 1.6-2.5 1.6-4.1v-.7h2" /></svg>`
     },
     {
       label: "Box",
-      done: isBoxDone,
-      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>`
+      state: isBoxDone ? "done" : "pending",
+      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>`
     },
     {
       label: "Carrier",
-      done: isCarrierDone,
-      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>`
+      state: isCarrierDone ? "done" : isCarrierPartial ? "partial" : "pending",
+      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></svg>`
     },
     {
       label: "Label Print",
-      done: isPrintDone,
-      icon: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>`
+      state: isPrintDone ? "done" : isPrintPartial ? "partial" : "pending",
+      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>`
     }
   ];
 
   return `
     <div class="order-step-strip" aria-label="Order fulfillment progress">
       ${steps
-        .map(
-          (st) => `
-            <span class="order-step-item ${st.done ? "is-done" : ""}">
-              <span class="order-step-circle" aria-hidden="true">
-                ${
-                  st.done
-                    ? `<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>`
-                    : ""
-                }
-              </span>
+      .map((st) => {
+        const statusText =
+          st.state === "done"
+            ? "Completed"
+            : st.state === "partial"
+              ? "Partially shipped"
+              : "Pending";
+        const stateClass =
+          st.state === "done"
+            ? "is-done"
+            : st.state === "partial"
+              ? "is-partial"
+              : "";
+        return `
+            <span class="order-step-item ${stateClass}" title="${st.label}: ${statusText}" aria-label="${st.label}: ${statusText}">
               ${st.icon}
-              <span>${st.label}</span>
             </span>
-          `
-        )
-        .join("")}
+          `;
+      })
+      .join("")}
     </div>
   `;
 }
@@ -1099,9 +1110,9 @@ function renderOrders() {
         const totalQty = order.labelPrinted
           ? order.items.reduce((sum, p) => sum + p.qty, 0)
           : remainingShipments.reduce(
-              (sum, s) => sum + s.items.reduce((iSum, p) => iSum + p.qty, 0),
-              0
-            );
+            (sum, s) => sum + s.items.reduce((iSum, p) => iSum + p.qty, 0),
+            0
+          );
         const claimStatusHtml = order.labelPrinted
           ? `<div class="order-card-claim is-printed">Label printed</div>`
           : isLocked
@@ -1133,11 +1144,9 @@ function renderOrders() {
               <div class="order-card-id-row">
                 <span class="order-card-id">${escapeHtml(order.id)}</span>
                 ${renderOrderHeaderFlags(order, order.labelPrinted ? order.items : remainingShipments.flatMap((s) => s.items))}
-                ${order.labelPrinted
-            ? `<span class="printed-status-badge" title="Label printed"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>Printed</span>`
-            : isPartiallyShipped
-              ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
-              : ""
+                ${isPartiallyShipped
+            ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
+            : ""
           }
               </div>
               <div class="order-card-customer">${escapeHtml(order.recipient)}</div>
@@ -1366,9 +1375,8 @@ function renderOrderDetail() {
           <div class="detail-section-title">Shipping Address</div>
           ${orderAddressOverrides.has(o.id) ? `<span class="address-verified-badge">Address updated</span>` : ""}
         </div>
-        ${
-          isEditingAddressManually
-            ? `<div class="address-edit-form">
+        ${isEditingAddressManually
+      ? `<div class="address-edit-form">
                 <input type="text" id="editAddrLine1" class="address-edit-input" placeholder="Address line 1" value="${escapeHtml(detailsMeta.shippingAddress.line1)}" aria-label="Address line 1" />
                 <input type="text" id="editAddrLine2" class="address-edit-input" placeholder="Apt, Suite, Unit (optional)" value="${escapeHtml(detailsMeta.shippingAddress.line2 || "")}" aria-label="Address line 2" />
                 <input type="text" id="editAddrCityStateZip" class="address-edit-input" placeholder="City, State, ZIP" value="${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}" aria-label="City, State and ZIP" />
@@ -1379,17 +1387,16 @@ function renderOrderDetail() {
                   <button type="button" class="view-btn" id="cancelManualAddressBtn">Cancel</button>
                 </div>
               </div>`
-            : `
+      : `
               <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line1)}</div>
               ${detailsMeta.shippingAddress.line2 ? `<div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line2)}</div>` : ""}
               <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}</div>
               <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.country)}</div>
               <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.shippingAddress.phone)}</div>
-              ${
-                hasOrderAddressError(o)
-                  ? (() => {
-                      const issue = getOrderAddressIssue(o);
-                      return `
+              ${hasOrderAddressError(o)
+        ? (() => {
+          const issue = getOrderAddressIssue(o);
+          return `
                         <div class="address-issue-card">
                           <div class="address-issue-head">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
@@ -1407,11 +1414,11 @@ function renderOrderDetail() {
                           </div>
                         </div>
                       `;
-                    })()
-                  : ""
-              }
+        })()
+        : ""
+      }
             `
-        }
+    }
       </div>
 
       ${renderOrderNotes(o)}
@@ -1466,8 +1473,8 @@ function renderOrderDetail() {
       </div>
       <div class="order-log-timeline">
         ${logs
-          .map(
-            (entry) => `
+      .map(
+        (entry) => `
               <div class="order-log-item">
                 <span class="log-dot is-${escapeHtml(entry.type)}" aria-hidden="true"></span>
                 <div class="order-log-head">
@@ -1478,8 +1485,8 @@ function renderOrderDetail() {
                 <div class="order-log-actor">By <strong>${escapeHtml(entry.actor)}</strong></div>
               </div>
             `
-          )
-          .join("")}
+      )
+      .join("")}
       </div>
     </div>
   `;
@@ -1654,8 +1661,8 @@ function renderRight() {
   const focusNavList =
     processMode === "single"
       ? getFilteredOrders().filter(
-          (x) => !isOrderLockedByOther(x.id) && !hasOrderAddressError(x)
-        )
+        (x) => !isOrderLockedByOther(x.id) && !hasOrderAddressError(x)
+      )
       : list;
   if (focusedOrderId && !selected.has(focusedOrderId)) {
     focusedOrderId = null;
@@ -1796,11 +1803,11 @@ function renderRight() {
                   ${isFocused
             ? `<div class="focus-nav-group">
                           ${focusLocked
-                            ? `<button type="button" class="view-btn claim-btn is-locked focus-claim-btn" disabled>Locked</button>`
-                            : focusClaimedByMe
-                              ? `<button type="button" class="view-btn claim-btn is-release focus-claim-btn" data-focus-release="${escapeHtml(o.id)}" title="Reserved for ${formatClaimRemaining(focusClaim.remainingMs)}">Release (${formatClaimRemaining(focusClaim.remainingMs)})</button>`
-                              : ""
-                          }
+              ? `<button type="button" class="view-btn claim-btn is-locked focus-claim-btn" disabled>Locked</button>`
+              : focusClaimedByMe
+                ? `<button type="button" class="view-btn claim-btn is-release focus-claim-btn" data-focus-release="${escapeHtml(o.id)}" title="Reserved for ${formatClaimRemaining(focusClaim.remainingMs)}">Release (${formatClaimRemaining(focusClaim.remainingMs)})</button>`
+                : ""
+            }
                           <button
                             type="button"
                             class="view-btn focus-nav-btn"
@@ -1857,44 +1864,54 @@ function renderRight() {
                               </div>`
                   : ""
                 }
-                        <div class="product-list">
-                          ${s.items
+                        <div class="shipment-section-row">
+                          <div class="shipment-section-aside">
+                            <div class="shipment-section-title">Items to Pick</div>
+                            <div class="shipment-section-sub ${shipmentAllPicked ? "is-ready" : ""}">
+                              ${shipmentAllPicked
+                  ? "All picked ✓"
+                  : `${s.items.filter((p) => pickedProducts.has(`${o.id}::${s.id}::${p.sku}`)).length}/${s.items.length} picked`
+                }
+                            </div>
+                          </div>
+                          <div class="shipment-section-content">
+                            <div class="product-list">
+                              ${s.items
                   .map((p) => {
                     const pickKey = `${o.id}::${s.id}::${p.sku}`;
                     const isPicked = pickedProducts.has(pickKey);
                     return `
-                                <div class="product-row ${isPicked ? "is-picked" : ""}">
-                                  <div>
-                                    <div class="product-name">${escapeHtml(p.name)}</div>
-                                    ${renderItemMeta(p.sku)}
-                                    ${renderItemGiftWrap(p)}
-                                  </div>
-                                  <div class="product-row-actions">
-                                    <span class="qty-pill">× ${p.qty}</span>
-                                    <button
-                                      type="button"
-                                      class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
-                                      data-pick="${escapeHtml(pickKey)}"
-                                      aria-pressed="${isPicked}"
-                                    >
-                                      ${isPicked ? "Picked ✓" : "Mark as picked"}
-                                    </button>
-                                  </div>
-                                </div>
-                              `;
+                                    <div class="product-row ${isPicked ? "is-picked" : ""}">
+                                      <div>
+                                        <div class="product-name">${escapeHtml(p.name)}</div>
+                                        ${renderItemMeta(p.sku)}
+                                        ${renderItemGiftWrap(p)}
+                                      </div>
+                                      <div class="product-row-actions">
+                                        <span class="qty-pill">× ${p.qty}</span>
+                                        <button
+                                          type="button"
+                                          class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
+                                          data-pick="${escapeHtml(pickKey)}"
+                                          aria-pressed="${isPicked}"
+                                        >
+                                          ${isPicked ? "Picked ✓" : "Mark as picked"}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  `;
                   })
                   .join("")}
+                            </div>
+                          </div>
                         </div>
                         ${(() => {
                   const shipKey = `${o.id}::${s.id}`;
                   const boxes = getShipmentBoxes(o, s);
                   return `
-                            <div class="smart-box-section">
-                              <div class="smart-box-header">
-                                <span class="smart-box-title">
-                                  Smart Box
-                                  <span class="smart-box-badge">${boxes.length} ${boxes.length === 1 ? "box" : "boxes"} suggested</span>
-                                </span>
+                            <div class="shipment-section-row is-smart-box">
+                              <div class="shipment-section-aside">
+                                <div class="shipment-section-title">Smart Box</div>
                                 <div class="smart-box-header-actions">
                                   <button type="button" class="toolbar-link-btn" data-reset-boxes="${escapeHtml(shipKey)}">Auto</button>
                                   ${s.items.length > 1
@@ -1903,72 +1920,79 @@ function renderRight() {
                     }
                                 </div>
                               </div>
-                              <div class="smart-box-list">
-                                ${boxes
+                              <div class="shipment-section-content">
+                                <div class="smart-box-list">
+                                  ${boxes
                       .map((box, boxIdx) => {
                         const boxUnits = box.items.reduce((sum, it) => sum + it.qty, 0);
                         return `
-                                      <div class="smart-box-card">
-                                        <div class="smart-box-card-head">
-                                          <span class="smart-box-label">Box ${boxIdx + 1}</span>
-                                          <div class="shipment-select-wrap smart-box-select-wrap">
-                                            <select
-                                              class="shipment-select"
-                                              data-box-select="${escapeHtml(shipKey)}::${boxIdx}"
-                                              aria-label="Choose box for Box ${boxIdx + 1}"
-                                            >
-                                              ${BOX_CATALOG.map(
+                                        <div class="smart-box-card">
+                                          <div class="smart-box-card-head">
+                                            <span class="smart-box-label">Box ${boxIdx + 1}</span>
+                                            <div class="shipment-select-wrap smart-box-select-wrap">
+                                              <select
+                                                class="shipment-select"
+                                                data-box-select="${escapeHtml(shipKey)}::${boxIdx}"
+                                                aria-label="Choose box for Box ${boxIdx + 1}"
+                                              >
+                                                ${BOX_CATALOG.map(
                           (b) =>
                             `<option value="${escapeHtml(b.id)}" ${box.boxId === b.id ? "selected" : ""}>${escapeHtml(b.name)}</option>`
                         ).join("")}
-                                            </select>
-                                            <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
-                                          </div>
-                                          <span class="qty-pill">${boxUnits} ${boxUnits === 1 ? "item" : "items"}</span>
-                                          ${boxes.length > 1
+                                              </select>
+                                              <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
+                                            </div>
+                                            <span class="qty-pill">${boxUnits} ${boxUnits === 1 ? "item" : "items"}</span>
+                                            ${boxes.length > 1
                             ? `<button type="button" class="remove-btn" aria-label="Remove Box ${boxIdx + 1}" data-remove-box="${escapeHtml(shipKey)}::${boxIdx}">&times;</button>`
                             : ""
                           }
-                                        </div>
-                                        <div class="smart-box-items">
-                                          ${box.items.length
+                                          </div>
+                                          <div class="smart-box-items">
+                                            ${box.items.length
                             ? box.items
                               .map(
                                 (it, itemIdx) => `
-                                                      <div class="smart-box-item-row">
-                                                        <span class="smart-box-item-info">
-                                                          <span>${escapeHtml(it.name)} × ${it.qty}</span>
-                                                          <span class="smart-box-dim">(${escapeHtml(formatDim(it.sku))})</span>
-                                                        </span>
-                                                        ${boxes.length > 1
+                                                        <div class="smart-box-item-row">
+                                                          <span class="smart-box-item-info">
+                                                            <span>${escapeHtml(it.name)} × ${it.qty}</span>
+                                                            <span class="smart-box-dim">(${escapeHtml(formatDim(it.sku))})</span>
+                                                          </span>
+                                                          ${boxes.length > 1
                                     ? `<select class="smart-box-move-select" data-move-item="${escapeHtml(shipKey)}::${boxIdx}::${itemIdx}" aria-label="Move ${escapeHtml(it.name)} to another box">
-                                                                ${boxes
+                                                                  ${boxes
                                       .map(
                                         (_, targetIdx) =>
                                           `<option value="${targetIdx}" ${targetIdx === boxIdx ? "selected" : ""}>Box ${targetIdx + 1}</option>`
                                       )
                                       .join("")}
-                                                              </select>`
+                                                                </select>`
                                     : ""
                                   }
-                                                      </div>
-                                                    `
+                                                        </div>
+                                                      `
                               )
                               .join("")
                             : `<div class="smart-box-dim">Empty box — move items here or choose box size</div>`
                           }
+                                          </div>
                                         </div>
-                                      </div>
-                                    `;
+                                      `;
                       })
                       .join("")}
+                                </div>
                               </div>
                             </div>
                           `;
                 })()}
-                        <div class="shipment-controls">
-                          <label class="shipment-field">
-                            <span class="shipment-field-label">Carrier</span>
+                        <div class="shipment-section-row shipment-controls">
+                          <div class="shipment-section-aside">
+                            <div class="shipment-section-title">Carrier</div>
+                            <div class="shipment-section-sub ${settings.carrier ? "is-selected" : ""}">
+                              ${settings.carrier ? escapeHtml(settings.carrier) : "Select shipping carrier"}
+                            </div>
+                          </div>
+                          <div class="shipment-section-content">
                             <div class="shipment-select-wrap">
                               <select
                                 class="shipment-select"
@@ -1984,7 +2008,7 @@ function renderRight() {
                               </select>
                               <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
                             </div>
-                          </label>
+                          </div>
                         </div>
                         ${shipmentAllPicked && settings.carrier
                   ? `<div class="shipment-footer">
@@ -3518,19 +3542,19 @@ if (processModeToggle) {
       if (!mode || mode === processMode) return;
       processMode = mode;
       setInterval(() => {
-  let expiredAny = false;
-  orderClaims.forEach((claim, orderId) => {
-    if (Date.now() - claim.claimedAt >= CLAIM_DURATION_MS) {
-      orderClaims.delete(orderId);
-      expiredAny = true;
-    }
-  });
-  if (expiredAny || orderClaims.size > 0) {
-    renderOrders();
-  }
-}, 30000);
+        let expiredAny = false;
+        orderClaims.forEach((claim, orderId) => {
+          if (Date.now() - claim.claimedAt >= CLAIM_DURATION_MS) {
+            orderClaims.delete(orderId);
+            expiredAny = true;
+          }
+        });
+        if (expiredAny || orderClaims.size > 0) {
+          renderOrders();
+        }
+      }, 30000);
 
-document.body.classList.toggle("is-single-mode", processMode === "single");
+      document.body.classList.toggle("is-single-mode", processMode === "single");
       processModeToggle.querySelectorAll("[data-process-mode]").forEach((b) => {
         const active = b.dataset.processMode === processMode;
         b.classList.toggle("is-active", active);

@@ -902,7 +902,7 @@ body.is-single-mode .order-card {
 
   body.is-single-mode .order-card-main {
     display: grid;
-    grid-template-columns: 1.4fr 0.9fr 1.5fr 1.2fr;
+    grid-template-columns: 1.35fr 0.85fr 1.45fr 1.05fr auto;
     align-items: center;
     gap: 16px;
   }
@@ -923,8 +923,8 @@ body.is-single-mode .order-card {
   }
 
   body.is-single-mode .order-step-strip {
-    grid-column: 1 / -1;
-    margin-top: -6px;
+    margin-top: 0;
+    flex-wrap: nowrap;
   }
 }
 
@@ -958,7 +958,7 @@ body.is-single-mode .selected-heading,
 body.is-single-mode .drawer-footer,
 body.is-single-mode .selected-card:not(.is-focused),
 body.is-single-mode .selected-order-num,
-body.is-single-mode .remove-btn {
+body.is-single-mode .selected-card-head .remove-btn {
   display: none;
 }
 
@@ -1156,41 +1156,24 @@ body.is-single-mode .remove-btn {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 10px;
   margin-top: 6px;
 }
 
 .order-step-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-muted);
-  white-space: nowrap;
+  justify-content: center;
+  color: #9ca3af;
+  line-height: 1;
 }
 
 .order-step-item.is-done {
-  color: #15803d;
-  font-weight: 600;
+  color: #16a34a;
 }
 
-.order-step-circle {
-  width: 14px;
-  height: 14px;
-  border-radius: 999px;
-  border: 1.5px solid #cbd5e1;
-  background-color: var(--bg-white);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.order-step-item.is-done .order-step-circle {
-  background-color: #16a34a;
-  border-color: #16a34a;
-  color: #ffffff;
+.order-step-item.is-partial {
+  color: #ea580c;
 }
 
 .order-card-claim {
@@ -2263,17 +2246,89 @@ body.is-single-mode .remove-btn {
   color: #15803d;
 }
 
-.shipment-controls {
+.shipment-section-row {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  padding: 10px 14px;
+  grid-template-columns: 165px 1fr;
+  gap: 16px;
+  align-items: start;
+  padding: 12px 14px;
   background-color: var(--bg-white);
   border-bottom: 1px solid var(--border-table);
 }
 
-.shipment-controls:last-child {
+.shipment-section-row.is-smart-box {
+  background-color: #f0f6fc;
+}
+
+.shipment-section-row:last-child {
   border-bottom: none;
+}
+
+.shipment-section-aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.shipment-section-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 18px;
+}
+
+.shipment-section-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.shipment-section-sub.is-ready {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.shipment-section-sub.is-selected {
+  color: var(--brand-blue);
+  font-weight: 600;
+}
+
+.shipment-section-content {
+  min-width: 0;
+}
+
+.shipment-section-content .product-list {
+  border: 1px solid var(--border-table);
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--bg-white);
+}
+
+.shipment-section-content .product-row:last-child {
+  border-bottom: none;
+}
+
+@media (max-width: 767px) {
+  .shipment-section-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .shipment-section-aside {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    width: 100%;
+    padding-top: 0;
+  }
+}
+
+.shipment-controls {
+  background-color: var(--bg-white);
 }
 
 /* Smart Box Section */
@@ -2315,67 +2370,92 @@ body.is-single-mode .remove-btn {
 .smart-box-header-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 2px;
 }
 
 .smart-box-add-btn {
-  height: 26px;
-  padding: 0 10px;
-  font-size: 11px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
 }
 
 .smart-box-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .smart-box-card {
   background-color: var(--bg-white);
-  border: 1px solid var(--border-table);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
 
 .smart-box-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .smart-box-label {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background-color: var(--bg-table-head);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--brand-blue);
   white-space: nowrap;
 }
 
 .smart-box-select-wrap {
-  flex: 1 1 170px;
-  height: 30px;
+  flex: 1 1 200px;
+  height: 38px;
 }
 
 .smart-box-select-wrap .shipment-select {
-  height: 30px;
-  font-size: 12px;
+  height: 38px;
+  font-size: 13px;
+  font-weight: 500;
+  border-color: #cbd5e1;
+  border-radius: 8px;
+}
+
+.smart-box-card .remove-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.smart-box-card .remove-btn:hover {
+  background-color: #fee2e2;
+  color: #dc2626;
 }
 
 .smart-box-items {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-table);
 }
 
 .smart-box-item-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
+  gap: 10px;
+  font-size: 12.5px;
   color: var(--text-primary);
   padding: 3px 0;
 }
@@ -2389,19 +2469,27 @@ body.is-single-mode .remove-btn {
 }
 
 .smart-box-dim {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-secondary);
 }
 
 .smart-box-move-select {
-  height: 24px;
-  padding: 0 6px;
-  border: 1px solid var(--border-header);
-  border-radius: 6px;
-  background-color: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-size: 11px;
+  height: 34px;
+  min-width: 88px;
+  padding: 0 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  color: var(--brand-blue);
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.smart-box-move-select:focus {
+  outline: none;
+  border-color: var(--brand-blue);
 }
 
 .shipment-field {
