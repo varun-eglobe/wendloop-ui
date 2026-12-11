@@ -728,7 +728,18 @@ let activeView = null;
 let assignTargetOrderIds = [];
 let pickingMode = false;
 let focusedOrderId = null;
-let processMode = "single";
+function getInitialProcessMode() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("mode");
+    if (param === "batch") return "batch";
+    if (param === "individual" || param === "single") return "single";
+  } catch {
+    // ignore URL parsing errors
+  }
+  return "single";
+}
+
+let processMode = getInitialProcessMode();
 
 function selectOrder(orderId) {
   selected.add(orderId);
@@ -1991,9 +2002,6 @@ function renderRight() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /><path d="M14 4h7" /><path d="M14 9h7" /><path d="M14 15h7" /><path d="M14 20h7" /></svg>
           <span>Pick All Products</span>
         </button>
-        <button type="button" class="toolbar-link-btn" id="toggleAllAccordionBtn">
-          ${hasCollapsed ? "Expand all" : "Collapse all"}
-        </button>
         <button type="button" class="toolbar-link-btn" id="clearSelectionBtn">Clear selection</button>
       </div>
     </div>
@@ -2037,7 +2045,7 @@ function renderRight() {
         }
         const orderNum = orderNumbers.get(o.id) || "";
         const isFocused = focusedOrderId === o.id;
-        const effectiveCollapsed = isFocused ? false : isCollapsed;
+        const effectiveCollapsed = !isFocused;
         const navIdx = focusNavList.findIndex((x) => x.id === o.id);
         const prevOrder = navIdx > 0 ? focusNavList[navIdx - 1] : null;
         const nextOrder =
@@ -2095,7 +2103,6 @@ function renderRight() {
                   </span>
                   <span class="picked-status-badge ${pickedStatusClass}">${pickedStatusLabel}</span>
                   <button type="button" class="remove-btn" aria-label="Remove ${escapeHtml(o.id)}" data-remove="${escapeHtml(o.id)}">&times;</button>
-                  <img src="assets/d3de6.svg" alt="" width="20" height="20" class="accordion-chevron" />
                   ${isFocused
             ? `<div class="focus-nav-group">
                           ${focusLocked
@@ -2355,18 +2362,6 @@ function renderRight() {
 
   document.getElementById("viewAllProductsBtn").onclick = openAllProductsModal;
 
-  document.getElementById("toggleAllAccordionBtn").onclick = () => {
-    const shouldExpand = list.some((o) => !expandedOrders.has(o.id));
-    list.forEach((o) => {
-      if (shouldExpand) {
-        expandedOrders.add(o.id);
-      } else {
-        expandedOrders.delete(o.id);
-      }
-    });
-    renderRight();
-  };
-
   const focusOrderBackdrop = document.getElementById("focusOrderBackdrop");
   if (focusOrderBackdrop) {
     focusOrderBackdrop.onclick = () => {
@@ -2381,23 +2376,27 @@ function renderRight() {
     };
   }
 
+  function toggleFocusOrder(orderId) {
+    if (!orderId) return;
+    if (focusedOrderId === orderId) {
+      if (processMode === "single") {
+        clearSingleSelectionOnly();
+        focusedOrderId = null;
+        renderOrders();
+        return;
+      }
+      focusedOrderId = null;
+    } else {
+      focusedOrderId = orderId;
+      expandedOrders.add(orderId);
+    }
+    renderRight();
+  }
+
   rightContent.querySelectorAll("[data-focus-order]").forEach((btn) => {
     btn.onclick = (event) => {
       event.stopPropagation();
-      const orderId = btn.dataset.focusOrder;
-      if (focusedOrderId === orderId) {
-        if (processMode === "single") {
-          clearSingleSelectionOnly();
-          focusedOrderId = null;
-          renderOrders();
-          return;
-        }
-        focusedOrderId = null;
-      } else {
-        focusedOrderId = orderId;
-        expandedOrders.add(orderId);
-      }
-      renderRight();
+      toggleFocusOrder(btn.dataset.focusOrder);
     };
   });
 
@@ -2452,12 +2451,7 @@ function renderRight() {
       if (event.target.closest("[data-remove], [data-focus-order], [data-focus-nav], [data-focus-claim], [data-focus-release]")) return;
       const orderId = head.dataset.accordionToggle;
       if (focusedOrderId === orderId) return;
-      if (expandedOrders.has(orderId)) {
-        expandedOrders.delete(orderId);
-      } else {
-        expandedOrders.add(orderId);
-      }
-      renderRight();
+      toggleFocusOrder(orderId);
     };
     head.addEventListener("click", toggle);
     head.addEventListener("keydown", (event) => {
@@ -3851,31 +3845,31 @@ if (fullscreenContentBtn) {
   });
 }
 
+function syncProcessModeUIAndUrl() {
+  document.body.classList.toggle("is-single-mode", processMode === "single");
+  if (processModeToggle) {
+    processModeToggle.querySelectorAll("[data-process-mode]").forEach((b) => {
+      const active = b.dataset.processMode === processMode;
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
+  }
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", processMode === "batch" ? "batch" : "individual");
+    window.history.replaceState(null, "", url.toString());
+  } catch {
+    // ignore history errors
+  }
+}
+
 if (processModeToggle) {
   processModeToggle.querySelectorAll("[data-process-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const mode = btn.dataset.processMode;
       if (!mode || mode === processMode) return;
       processMode = mode;
-      setInterval(() => {
-        let expiredAny = false;
-        orderClaims.forEach((claim, orderId) => {
-          if (Date.now() - claim.claimedAt >= CLAIM_DURATION_MS) {
-            orderClaims.delete(orderId);
-            expiredAny = true;
-          }
-        });
-        if (expiredAny || orderClaims.size > 0) {
-          renderOrders();
-        }
-      }, 30000);
-
-      document.body.classList.toggle("is-single-mode", processMode === "single");
-      processModeToggle.querySelectorAll("[data-process-mode]").forEach((b) => {
-        const active = b.dataset.processMode === processMode;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-pressed", String(active));
-      });
+      syncProcessModeUIAndUrl();
       clearAllSelectedOrders();
       mergeSelected.clear();
       focusedOrderId = null;
@@ -4312,7 +4306,7 @@ setInterval(() => {
   }
 }, 30000);
 
-document.body.classList.toggle("is-single-mode", processMode === "single");
+syncProcessModeUIAndUrl();
 updateFulfilledCount();
 renderChannelFilter();
 renderAssigneeFilter();
