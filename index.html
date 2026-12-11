@@ -163,7 +163,7 @@
                       <path d="m3.3 7 8.7 5 8.7-5" />
                       <path d="M12 22V12" />
                     </svg>
-                    <span>Order Processing</span>
+                    <span>Individual</span>
                   </button>
                   <button type="button" class="mode-toggle-btn" data-process-mode="batch" aria-pressed="false">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -184,7 +184,7 @@
                       <path d="m12 8 4.74-2.85" />
                       <path d="M12 13.5V8" />
                     </svg>
-                    <span>Batch Processing</span>
+                    <span>Batch</span>
                   </button>
                 </div>
 
@@ -296,6 +296,10 @@
                     <span class="selected-pill" id="availableCount">12 available</span>
                   </div>
                   <div class="panel-top-actions">
+                    <select id="assignToSelect" class="assign-to-select" aria-label="Assign selected orders to user"
+                      disabled>
+                      <option value="">Assign to...</option>
+                    </select>
                     <button type="button" id="mergeOrdersBtn" class="view-btn merge-orders-btn" hidden>Merge
                       Orders</button>
                     <button type="button" id="selectAllBtn" class="toolbar-link-btn">Select all</button>
@@ -579,6 +583,39 @@
     <div class="modal-footer assign-modal-footer">
       <button type="button" id="cancelMergeBtn" class="secondary-btn">Cancel</button>
       <button type="button" id="confirmMergeBtn" class="primary-btn assign-save-btn">Merge &amp; Pack Together</button>
+    </div>
+  </div>
+
+  <!-- Merge Confirmation Modal -->
+  <div id="mergeConfirmBackdrop" class="modal-backdrop" hidden></div>
+  <div id="mergeConfirmModal" class="assign-modal" role="dialog" aria-modal="true" aria-labelledby="mergeConfirmTitle"
+    hidden>
+    <div class="modal-header">
+      <div>
+        <h2 id="mergeConfirmTitle" class="offcanvas-title">Confirm Order Merge?</h2>
+        <p class="offcanvas-subtitle">Combine selected orders into a single pack</p>
+      </div>
+      <button type="button" id="closeMergeConfirmBtn" class="offcanvas-close-btn"
+        aria-label="Close merge confirmation">&times;</button>
+    </div>
+    <div class="assign-modal-body">
+      <p id="mergeConfirmText" class="clear-confirm-text"></p>
+    </div>
+    <div class="modal-footer assign-modal-footer">
+      <button type="button" id="cancelMergeConfirmBtn" class="secondary-btn">Cancel</button>
+      <button type="button" id="confirmMergeActionBtn" class="primary-btn assign-save-btn">Confirm &amp; Merge</button>
+    </div>
+  </div>
+
+  <!-- Merge Progress & Success Popup Modal -->
+  <div id="mergeStatusBackdrop" class="modal-backdrop" hidden></div>
+  <div id="mergeStatusModal" class="printing-status-modal merge-status-modal" role="dialog" aria-modal="true"
+    aria-labelledby="mergeStatusTitle" hidden>
+    <div id="mergeStatusIcon" class="printing-status-icon is-loading" aria-hidden="true"></div>
+    <h3 id="mergeStatusTitle" class="printing-status-title">Merging orders...</h3>
+    <p id="mergeStatusText" class="printing-status-text"></p>
+    <div id="mergeProgressTrack" class="merge-progress-track" aria-hidden="true">
+      <div id="mergeProgressFill" class="merge-progress-fill"></div>
     </div>
   </div>
 

@@ -873,6 +873,7 @@ function getOrderClaim(orderId) {
   return {
     picker: claim.picker,
     claimedAt: claim.claimedAt,
+    assigned: Boolean(claim.assigned),
     expiresAt,
     remainingMs: expiresAt - Date.now()
   };
@@ -888,12 +889,12 @@ function isOrderLockedByOther(orderId) {
   return Boolean(claim && claim.picker !== CURRENT_PICKER);
 }
 
-function claimOrder(orderId, picker = CURRENT_PICKER) {
-  orderClaims.set(orderId, { picker, claimedAt: Date.now() });
+function claimOrder(orderId, picker = CURRENT_PICKER, { assigned = false } = {}) {
+  orderClaims.set(orderId, { picker, claimedAt: Date.now(), assigned });
   addOrderLog(orderId, {
-    action: "Order Claimed",
-    actor: picker,
-    detail: "Reserved for 1 hour",
+    action: assigned ? "Order Assigned" : "Order Claimed",
+    actor: CURRENT_PICKER,
+    detail: assigned ? `Assigned to ${picker} · Reserved for 1 hour` : "Reserved for 1 hour",
     type: "claim"
   });
 }
@@ -962,6 +963,12 @@ const printingStatusModal = document.getElementById("printingStatusModal");
 const printingStatusIcon = document.getElementById("printingStatusIcon");
 const printingStatusTitle = document.getElementById("printingStatusTitle");
 const printingStatusText = document.getElementById("printingStatusText");
+const mergeStatusBackdrop = document.getElementById("mergeStatusBackdrop");
+const mergeStatusModal = document.getElementById("mergeStatusModal");
+const mergeStatusIcon = document.getElementById("mergeStatusIcon");
+const mergeStatusTitle = document.getElementById("mergeStatusTitle");
+const mergeStatusText = document.getElementById("mergeStatusText");
+const mergeProgressFill = document.getElementById("mergeProgressFill");
 const allPickedBackdrop = document.getElementById("allPickedBackdrop");
 const allPickedModal = document.getElementById("allPickedModal");
 const allPickedConfetti = document.getElementById("allPickedConfetti");
@@ -985,6 +992,7 @@ const nextPageBtn = document.getElementById("nextPageBtn");
 const perPageSelect = document.getElementById("perPageSelect");
 
 const availableCount = document.getElementById("availableCount");
+const assignToSelect = document.getElementById("assignToSelect");
 const mergeOrdersBtn = document.getElementById("mergeOrdersBtn");
 const selectAllBtn = document.getElementById("selectAllBtn");
 const mergeBackdrop = document.getElementById("mergeBackdrop");
@@ -994,6 +1002,12 @@ const mergeModalBody = document.getElementById("mergeModalBody");
 const closeMergeModalBtn = document.getElementById("closeMergeModalBtn");
 const cancelMergeBtn = document.getElementById("cancelMergeBtn");
 const confirmMergeBtn = document.getElementById("confirmMergeBtn");
+const mergeConfirmBackdrop = document.getElementById("mergeConfirmBackdrop");
+const mergeConfirmModal = document.getElementById("mergeConfirmModal");
+const mergeConfirmText = document.getElementById("mergeConfirmText");
+const closeMergeConfirmBtn = document.getElementById("closeMergeConfirmBtn");
+const cancelMergeConfirmBtn = document.getElementById("cancelMergeConfirmBtn");
+const confirmMergeActionBtn = document.getElementById("confirmMergeActionBtn");
 
 const mergeSelected = new Set();
 let selectedMergeAddressOrderId = null;
@@ -1004,13 +1018,25 @@ function getMergeSelectedOrders() {
     .filter(Boolean);
 }
 
+function updateAssignToSelectState() {
+  if (!assignToSelect) return;
+  const hasChecked = processMode === "single" ? mergeSelected.size > 0 : selected.size > 0;
+  assignToSelect.disabled = !hasChecked;
+  assignToSelect.title = hasChecked
+    ? "Assign checked orders to another user (1h reservation)"
+    : "Check one or more orders to assign";
+}
+
 function updateMergeButtonState() {
+  updateAssignToSelectState();
   if (!mergeOrdersBtn) return;
   if (processMode !== "single") {
     mergeOrdersBtn.hidden = true;
     return;
   }
-  const ordersToMerge = getMergeSelectedOrders();
+  const ordersToMerge = getMergeSelectedOrders().filter(
+    (o) => !o.partiallyShipped && !o.labelPrinted
+  );
   if (ordersToMerge.length < 2) {
     mergeOrdersBtn.hidden = true;
     return;
@@ -1268,13 +1294,18 @@ function renderOrders() {
         const claimStatusHtml = order.labelPrinted
           ? `<div class="order-card-claim is-printed">Label printed</div>`
           : isLocked
-            ? `<div class="order-card-claim is-locked-by-other">Claimed by <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
+            ? `<div class="order-card-claim is-locked-by-other">${claim.assigned ? "Assigned to" : "Claimed by"} <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
             : isClaimedByMe
-              ? `<div class="order-card-claim is-claimed-by-me">Claimed by <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
+              ? `<div class="order-card-claim is-claimed-by-me">${claim.assigned ? "Assigned to" : "Claimed by"} <strong>${escapeHtml(CURRENT_PICKER)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
               : `<div class="order-card-claim is-unclaimed"></div>`;
         const claimActionBtnHtml = isClaimedByMe
           ? `<button type="button" class="view-btn claim-btn is-release" data-release="${escapeHtml(order.id)}">Release</button>`
           : "";
+
+        const hideMergeCheckbox = processMode === "single" && isPartiallyShipped;
+        if (hideMergeCheckbox && mergeSelected.has(order.id)) {
+          mergeSelected.delete(order.id);
+        }
 
         return `
           <article class="order-card ${(isSelected && processMode === "batch") || isMergeChecked ? "is-selected" : ""} ${isLocked ? "is-locked" : ""} ${hasAddressError ? "has-address-error" : ""}">
@@ -1284,12 +1315,28 @@ function renderOrders() {
               aria-label="${processMode === "single" ? `Select ${escapeHtml(order.id)} to merge` : `Select ${escapeHtml(order.id)}`}"
               ${processMode === "single" ? `data-merge-select="${escapeHtml(order.id)}"` : `data-select="${escapeHtml(order.id)}"`}
               ${(processMode === "single" ? isMergeChecked : isSelected) ? "checked" : ""}
-              ${isLocked || hasAddressError || order.labelPrinted ? "disabled" : ""}
+              ${isLocked || hasAddressError || order.labelPrinted || hideMergeCheckbox ? "disabled" : ""}
+              ${hideMergeCheckbox ? 'style="visibility: hidden; pointer-events: none;" tabindex="-1"' : ""}
               title="${isLocked ? `Reserved by ${escapeHtml(claim.picker)}` : hasAddressError ? "Fix address error in View before processing" : order.labelPrinted ? "Label already printed" : processMode === "single" ? "Select orders from the same customer to merge" : "Select order (claims for 1 hour)"}"
             />
             <div class="order-card-main" data-order-id="${escapeHtml(order.id)}">
               <div class="order-card-id-row">
                 <span class="order-card-id">${escapeHtml(order.id)}</span>
+                ${order.mergedFromOrders && order.mergedFromOrders.length > 1
+                  ? `<span class="order-merged-icon" title="Merged order (${escapeHtml(order.mergedFromOrders.map((m) => m.id).join(", "))})" aria-label="Merged order">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 3H5a2 2 0 0 0-2 2v4" />
+                        <path d="M3 15v4a2 2 0 0 0 2 2h4" />
+                        <path d="M15 3h4a2 2 0 0 1 2 2v4" />
+                        <path d="M21 15v4a2 2 0 0 1-2 2h-4" />
+                        <path d="M2 12h7.5" />
+                        <path d="m6.5 9 3 3-3 3" />
+                        <path d="M22 12h-7.5" />
+                        <path d="m17.5 9-3 3 3 3" />
+                      </svg>
+                    </span>`
+                  : ""
+                }
                 ${isLocked
                   ? `<span class="order-locked-icon" title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})" aria-label="Locked by ${escapeHtml(claim.picker)}">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1450,6 +1497,42 @@ function renderPagination(totalPages) {
     );
   }
   pageNumbers.innerHTML = buttons.join("");
+}
+
+function hasAnyPickedItems(orderId) {
+  return [...pickedProducts].some((k) => k.startsWith(`${orderId}::`));
+}
+
+function unmergeOrder(mergedOrderId) {
+  const idx = ORDERS.findIndex((o) => o.id === mergedOrderId);
+  if (idx === -1) return;
+  const mergedOrder = ORDERS[idx];
+  const sourceOrders = mergedOrder.mergedFromOrders;
+  if (!sourceOrders || sourceOrders.length < 2) return;
+  if (hasAnyPickedItems(mergedOrderId) || mergedOrder.labelPrinted || (mergedOrder.shippedShipmentIds && mergedOrder.shippedShipmentIds.length)) {
+    toast("Cannot unmerge after items have been picked or shipped.");
+    return;
+  }
+
+  ORDERS.splice(idx, 1, ...sourceOrders.map((o) => ({ ...o, items: o.items.map((item) => ({ ...item })) })));
+  deselectOrder(mergedOrderId);
+  orderClaims.delete(mergedOrderId);
+  orderAddressOverrides.delete(mergedOrderId);
+
+  sourceOrders.forEach((src) => {
+    addOrderLog(src.id, {
+      action: "Unmerged Order",
+      actor: CURRENT_PICKER,
+      detail: `Restored from merged order ${mergedOrderId}`,
+      type: "release"
+    });
+  });
+
+  closeOrderDetail();
+  updateFulfilledCount();
+  renderChannelFilter();
+  renderOrders();
+  toast(`Unmerged ${mergedOrderId} back into ${sourceOrders.length} orders.`);
 }
 
 function showOrder(id) {
@@ -1698,12 +1781,31 @@ function renderOrderDetail() {
     };
   });
 
+  const isMergedOrder = Boolean(o.mergedFromOrders && o.mergedFromOrders.length > 1);
+  const canUnmerge =
+    isMergedOrder &&
+    !hasAnyPickedItems(o.id) &&
+    !o.labelPrinted &&
+    !(o.shippedShipmentIds && o.shippedShipmentIds.length) &&
+    !isOrderLockedByOther(o.id);
+
   orderDetailFooter.innerHTML = `
+    ${isMergedOrder
+      ? `<button type="button" class="secondary-btn unmerge-order-btn" id="unmergeFromViewBtn" ${canUnmerge ? "" : 'disabled title="Cannot unmerge after items have been picked or shipped"'}>Unmerge Order</button>`
+      : ""
+    }
     <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
     <button type="button" class="primary-btn" id="toggleFromViewBtn" ${isOrderLockedByOther(o.id) || hasOrderAddressError(o) ? "disabled" : ""}>
       ${isOrderLockedByOther(o.id) ? "Locked by another picker" : hasOrderAddressError(o) ? "Fix address to process" : "Process Order"}
     </button>
   `;
+
+  const unmergeFromViewBtn = document.getElementById("unmergeFromViewBtn");
+  if (unmergeFromViewBtn) {
+    unmergeFromViewBtn.onclick = () => {
+      unmergeOrder(o.id);
+    };
+  }
 
   const openManualAddressBtn = document.getElementById("openManualAddressBtn");
   if (openManualAddressBtn) {
@@ -2194,8 +2296,8 @@ function renderRight() {
                         <div class="shipment-section-row shipment-controls">
                           <div class="shipment-section-aside">
                             <div class="shipment-section-title">Carrier</div>
-                            <div class="shipment-section-sub ${settings.carrier ? "is-selected" : ""}">
-                              ${settings.carrier ? escapeHtml(settings.carrier) : "Select shipping carrier"}
+                            <div class="shipment-section-sub ${shipmentAllPicked && settings.carrier ? "is-selected" : ""}">
+                              ${!shipmentAllPicked ? "Pick all items first" : settings.carrier ? escapeHtml(settings.carrier) : "Select shipping carrier"}
                             </div>
                           </div>
                           <div class="shipment-section-content">
@@ -2204,6 +2306,8 @@ function renderRight() {
                                 class="shipment-select"
                                 data-carrier-select="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
                                 aria-label="Choose carrier for ${escapeHtml(o.id)} ${escapeHtml(s.label)}"
+                                ${shipmentAllPicked ? "" : "disabled"}
+                                title="${shipmentAllPicked ? "" : "Pick all items first to select a carrier"}"
                               >
                                 <option value="">Choose carrier</option>
                                 ${CARRIER_OPTIONS.map(
@@ -3361,7 +3465,11 @@ confirmPrintBtn.addEventListener("click", () => {
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    if (mergeModal && !mergeModal.hidden) {
+    if (mergeStatusModal && !mergeStatusModal.hidden) {
+      closeMergeStatusPopup();
+    } else if (mergeConfirmModal && !mergeConfirmModal.hidden) {
+      closeMergeConfirmModal();
+    } else if (mergeModal && !mergeModal.hidden) {
       closeMergeModal();
     } else if (!clearSelectionModal.hidden) {
       closeClearSelectionModal();
@@ -3958,14 +4066,48 @@ function openMergeModal() {
 
   mergeBackdrop.hidden = false;
   mergeModal.hidden = false;
-  syncModalBodyScrollLock();
 }
 
 function closeMergeModal() {
   if (!mergeBackdrop || !mergeModal) return;
   mergeBackdrop.hidden = true;
   mergeModal.hidden = true;
-  syncModalBodyScrollLock();
+}
+
+if (assignToSelect) {
+  const otherUsers = ASSIGNEE_OPTIONS.filter((u) => u !== "Unclaimed" && u !== CURRENT_PICKER);
+  assignToSelect.innerHTML = [
+    `<option value="">Assign to...</option>`,
+    ...otherUsers.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+  ].join("");
+
+  assignToSelect.addEventListener("change", () => {
+    const targetUser = assignToSelect.value;
+    if (!targetUser) return;
+    const targetIds = processMode === "single" ? Array.from(mergeSelected) : Array.from(selected);
+    if (!targetIds.length) {
+      assignToSelect.value = "";
+      return;
+    }
+
+    targetIds.forEach((orderId) => {
+      claimOrder(orderId, targetUser, { assigned: true });
+      if (processMode === "batch" && selected.has(orderId)) {
+        deselectOrder(orderId);
+      }
+    });
+
+    if (processMode === "single") {
+      mergeSelected.clear();
+    }
+    assignToSelect.value = "";
+    renderOrders();
+    toast(
+      targetIds.length === 1
+        ? `Order ${targetIds[0]} assigned to ${targetUser}.`
+        : `${targetIds.length} orders assigned to ${targetUser}.`
+    );
+  });
 }
 
 if (mergeOrdersBtn) {
@@ -3980,54 +4122,144 @@ if (cancelMergeBtn) {
 if (mergeBackdrop) {
   mergeBackdrop.addEventListener("click", closeMergeModal);
 }
-if (confirmMergeBtn) {
-  confirmMergeBtn.addEventListener("click", () => {
-    const ordersToMerge = getMergeSelectedOrders();
-    if (ordersToMerge.length < 2) {
-      closeMergeModal();
-      return;
-    }
+let mergeStepTimer = null;
+let mergeCloseTimer = null;
 
-    const primaryOrder = ordersToMerge[0];
-    const addrSourceOrder =
-      ordersToMerge.find((o) => o.id === selectedMergeAddressOrderId) || primaryOrder;
-    const chosenAddress = { ...getOrderDetailsMeta(addrSourceOrder).shippingAddress };
+function closeMergeStatusPopup() {
+  clearTimeout(mergeStepTimer);
+  clearTimeout(mergeCloseTimer);
+  if (!mergeStatusBackdrop || !mergeStatusModal) return;
+  mergeStatusBackdrop.hidden = true;
+  mergeStatusModal.hidden = true;
+}
 
-    const mergedItemsMap = new Map();
-    ordersToMerge.forEach((o) => {
-      o.items.forEach((item) => {
-        const existing = mergedItemsMap.get(item.sku);
-        if (existing) {
-          existing.qty += item.qty;
-        } else {
-          mergedItemsMap.set(item.sku, { ...item });
-        }
-      });
+function showMergeStatusPopup(sourceCount, mergedId, onComplete) {
+  if (!mergeStatusBackdrop || !mergeStatusModal) {
+    if (onComplete) onComplete();
+    return;
+  }
+  clearTimeout(mergeStepTimer);
+  clearTimeout(mergeCloseTimer);
+
+  mergeStatusIcon.className = "printing-status-icon is-loading";
+  mergeStatusIcon.innerHTML = `
+    <div class="merge-anim-stage">
+      <span class="merge-box merge-box-left"></span>
+      <span class="merge-box merge-box-right"></span>
+    </div>
+  `;
+  mergeStatusTitle.textContent = "Merging orders...";
+  mergeStatusText.textContent = `Combining ${sourceCount} orders into ${mergedId}`;
+  mergeProgressFill.classList.remove("is-done");
+  mergeProgressFill.style.width = "0%";
+
+  mergeStatusBackdrop.hidden = false;
+  mergeStatusModal.hidden = false;
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      mergeProgressFill.style.width = "82%";
     });
-    const mergedItems = Array.from(mergedItemsMap.values());
-    const totalQty = mergedItems.reduce((sum, i) => sum + i.qty, 0);
-    const mergedId = `MRG-${primaryOrder.id.replace(/^#/, "")}`;
+  });
 
-    const mergedOrder = {
-      id: mergedId,
-      channel: [...new Set(ordersToMerge.map((o) => o.channel))].join(" + "),
-      received: primaryOrder.received,
-      recipient: primaryOrder.recipient,
-      destination: addrSourceOrder.destination,
-      itemsLabel: `${totalQty} ${totalQty === 1 ? "item" : "items"}`,
-      itemsDetail: mergedItems.map((i) => i.name).join(" · "),
-      items: mergedItems,
-      warehouse: primaryOrder.warehouse,
-      merchant: primaryOrder.merchant,
-      stage: "Packing",
-      shipper: "Not assigned",
-      tracking: "",
-      shipBy: primaryOrder.shipBy,
-      shippingAddress: chosenAddress,
-      notes: `Merged from orders: ${ordersToMerge.map((o) => o.id).join(", ")}`
-    };
+  mergeStepTimer = setTimeout(() => {
+    if (onComplete) onComplete();
+    mergeProgressFill.style.width = "100%";
+    mergeProgressFill.classList.add("is-done");
+    mergeStatusIcon.className = "printing-status-icon is-done merge-done-pulse";
+    mergeStatusIcon.innerHTML = `<svg class="printing-check-svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline class="printing-check-path" points="20 6 9 17 4 12" /></svg>`;
+    mergeStatusTitle.textContent = "Orders Merged!";
+    mergeStatusText.textContent = `${sourceCount} orders packed together as ${mergedId}`;
+  }, 950);
 
-    const mergedIdsSet = new Set(ordersToMerge.map((o) => o.id));
+  mergeCloseTimer = setTimeout(() => {
+    closeMergeStatusPopup();
+  }, 2200);
+}
+
+if (mergeStatusBackdrop) {
+  mergeStatusBackdrop.addEventListener("click", closeMergeStatusPopup);
+}
+
+function closeMergeConfirmModal() {
+  if (!mergeConfirmBackdrop || !mergeConfirmModal) return;
+  mergeConfirmBackdrop.hidden = true;
+  mergeConfirmModal.hidden = true;
+}
+
+function openMergeConfirmModal() {
+  const ordersToMerge = getMergeSelectedOrders();
+  if (ordersToMerge.length < 2) {
+    closeMergeModal();
+    return;
+  }
+  const primaryOrder = ordersToMerge[0];
+  const addrSourceOrder =
+    ordersToMerge.find((o) => o.id === selectedMergeAddressOrderId) || primaryOrder;
+  const orderIdsText = ordersToMerge.map((o) => o.id).join(", ");
+  if (mergeConfirmText) {
+    mergeConfirmText.textContent = `Merge ${ordersToMerge.length} orders (${orderIdsText}) for ${primaryOrder.recipient} using the shipping address from ${addrSourceOrder.id}?`;
+  }
+  mergeConfirmBackdrop.hidden = false;
+  mergeConfirmModal.hidden = false;
+}
+
+function executeOrderMerge() {
+  const ordersToMerge = getMergeSelectedOrders();
+  if (ordersToMerge.length < 2) {
+    closeMergeConfirmModal();
+    closeMergeModal();
+    return;
+  }
+
+  const primaryOrder = ordersToMerge[0];
+  const addrSourceOrder =
+    ordersToMerge.find((o) => o.id === selectedMergeAddressOrderId) || primaryOrder;
+  const chosenAddress = { ...getOrderDetailsMeta(addrSourceOrder).shippingAddress };
+
+  const mergedItemsMap = new Map();
+  ordersToMerge.forEach((o) => {
+    o.items.forEach((item) => {
+      const existing = mergedItemsMap.get(item.sku);
+      if (existing) {
+        existing.qty += item.qty;
+      } else {
+        mergedItemsMap.set(item.sku, { ...item });
+      }
+    });
+  });
+  const mergedItems = Array.from(mergedItemsMap.values());
+  const totalQty = mergedItems.reduce((sum, i) => sum + i.qty, 0);
+  const mergedId = `MRG-${primaryOrder.id.replace(/^#/, "")}`;
+
+  const mergedOrder = {
+    id: mergedId,
+    channel: [...new Set(ordersToMerge.map((o) => o.channel))].join(" + "),
+    received: primaryOrder.received,
+    recipient: primaryOrder.recipient,
+    destination: addrSourceOrder.destination,
+    itemsLabel: `${totalQty} ${totalQty === 1 ? "item" : "items"}`,
+    itemsDetail: mergedItems.map((i) => i.name).join(" · "),
+    items: mergedItems,
+    warehouse: primaryOrder.warehouse,
+    merchant: primaryOrder.merchant,
+    stage: "Packing",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: primaryOrder.shipBy,
+    shippingAddress: chosenAddress,
+    notes: `Merged from orders: ${ordersToMerge.map((o) => o.id).join(", ")}`,
+    mergedFromOrders: ordersToMerge.map((o) => ({
+      ...o,
+      items: o.items.map((item) => ({ ...item }))
+    }))
+  };
+
+  const mergedIdsSet = new Set(ordersToMerge.map((o) => o.id));
+  closeMergeConfirmModal();
+  closeMergeModal();
+
+  showMergeStatusPopup(ordersToMerge.length, mergedId, () => {
     for (let i = ORDERS.length - 1; i >= 0; i -= 1) {
       if (mergedIdsSet.has(ORDERS[i].id)) {
         ORDERS.splice(i, 1);
@@ -4036,19 +4268,35 @@ if (confirmMergeBtn) {
     ORDERS.unshift(mergedOrder);
     orderAddressOverrides.set(mergedId, chosenAddress);
 
-    addOrderLog(
-      mergedId,
-      "Merged Orders",
-      `Combined ${ordersToMerge.map((o) => o.id).join(", ")} into ${mergedId} using address from ${addrSourceOrder.id}`
-    );
+    addOrderLog(mergedId, {
+      action: "Merged Orders",
+      actor: CURRENT_PICKER,
+      detail: `Combined ${ordersToMerge.map((o) => o.id).join(", ")} into ${mergedId} using address from ${addrSourceOrder.id}`,
+      type: "received"
+    });
 
     mergeSelected.clear();
-    closeMergeModal();
     updateFulfilledCount();
     renderChannelFilter();
     renderOrders();
-    toast(`Merged ${ordersToMerge.length} orders into ${mergedId}.`);
   });
+}
+
+if (closeMergeConfirmBtn) {
+  closeMergeConfirmBtn.addEventListener("click", closeMergeConfirmModal);
+}
+if (cancelMergeConfirmBtn) {
+  cancelMergeConfirmBtn.addEventListener("click", closeMergeConfirmModal);
+}
+if (mergeConfirmBackdrop) {
+  mergeConfirmBackdrop.addEventListener("click", closeMergeConfirmModal);
+}
+if (confirmMergeActionBtn) {
+  confirmMergeActionBtn.addEventListener("click", executeOrderMerge);
+}
+
+if (confirmMergeBtn) {
+  confirmMergeBtn.addEventListener("click", openMergeConfirmModal);
 }
 
 setInterval(() => {

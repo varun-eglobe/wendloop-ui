@@ -1221,6 +1221,14 @@ body.is-single-mode .selected-card-head .remove-btn {
   flex-shrink: 0;
 }
 
+.order-merged-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-blue, #2563eb);
+  flex-shrink: 0;
+}
+
 .claim-btn.is-locked,
 .claim-btn:disabled {
   opacity: 0.55;
@@ -1272,6 +1280,13 @@ body.is-single-mode .selected-card-head .remove-btn {
   accent-color: var(--brand-blue);
   cursor: pointer;
   margin: 0;
+}
+
+@media (max-width: 1200px) {
+  .row-checkbox {
+    width: 24px;
+    height: 24px;
+  }
 }
 
 .view-btn {
@@ -2571,6 +2586,12 @@ body.is-single-mode .selected-card-head .remove-btn {
 
 .shipment-select:focus {
   border-color: var(--brand-blue);
+}
+
+.shipment-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: #f8fafc;
 }
 
 .shipment-select-chevron {
@@ -4477,6 +4498,30 @@ body.is-single-mode .selected-card-head .remove-btn {
 }
 
 /* Merge Orders Button & Modal */
+.assign-to-select {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-header);
+  border-radius: 8px;
+  background-color: var(--bg-white);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.assign-to-select:focus {
+  border-color: var(--brand-blue);
+}
+
+.assign-to-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: #f8fafc;
+}
+
 .merge-orders-btn[hidden] {
   display: none;
 }
@@ -4854,5 +4899,130 @@ body.is-single-mode .selected-card-head .remove-btn {
 
   .merge-address-col {
     padding: 14px;
+  }
+}
+
+/* Merge Progress & Success Popup */
+.unmerge-order-btn {
+  margin-right: auto;
+  color: #dc2626;
+  border-color: #fecaca;
+  background-color: #fef2f2;
+}
+
+.unmerge-order-btn:hover:not(:disabled) {
+  background-color: #fee2e2;
+  border-color: #fca5a5;
+}
+
+.unmerge-order-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#mergeConfirmBackdrop {
+  z-index: 56;
+}
+
+#mergeConfirmModal {
+  z-index: 57;
+}
+
+#mergeStatusBackdrop {
+  z-index: 57;
+}
+
+.merge-status-modal {
+  width: 360px;
+}
+
+.merge-anim-stage {
+  position: relative;
+  width: 44px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.merge-box {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 2px solid #2a79d2;
+  background-color: #ffffff;
+}
+
+.merge-box-left {
+  left: 2px;
+  animation: mergeSlideLeft 0.9s ease-in-out infinite;
+}
+
+.merge-box-right {
+  right: 2px;
+  background-color: #dbeafe;
+  animation: mergeSlideRight 0.9s ease-in-out infinite;
+}
+
+@keyframes mergeSlideLeft {
+  0%, 100% {
+    transform: translateX(0) scale(1);
+    opacity: 0.95;
+  }
+  55% {
+    transform: translateX(11px) scale(0.92);
+    opacity: 1;
+  }
+}
+
+@keyframes mergeSlideRight {
+  0%, 100% {
+    transform: translateX(0) scale(1);
+    opacity: 0.95;
+  }
+  55% {
+    transform: translateX(-11px) scale(0.92);
+    opacity: 1;
+  }
+}
+
+.merge-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.merge-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2a79d2, #60a5fa);
+  transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+}
+
+.merge-progress-fill.is-done {
+  background: linear-gradient(90deg, #16a34a, #22c55e);
+}
+
+.printing-status-icon.is-done.merge-done-pulse {
+  animation: mergeSuccessPulse 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes mergeSuccessPulse {
+  0% {
+    transform: scale(0.75);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35);
+  }
+  70% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 12px rgba(22, 163, 74, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
   }
 }
