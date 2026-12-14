@@ -4920,6 +4920,13 @@ body.is-single-mode .selected-card-head .remove-btn {
   cursor: not-allowed;
 }
 
+.ready-to-ship-btn.is-done {
+  background-color: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+  cursor: default;
+}
+
 #mergeConfirmBackdrop {
   z-index: 56;
 }

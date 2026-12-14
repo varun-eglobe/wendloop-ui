@@ -679,6 +679,7 @@ const state = {
   search: "",
   channels: new Set(),
   assignees: new Set(),
+  fulfillmentStatuses: new Set(),
   partialOnly: false,
   addressIssueOnly: false,
   dateSort: "asc",
@@ -703,6 +704,13 @@ const ASSIGNEE_OPTIONS = [
   "Priya Nair",
   "Sam Chen",
   "Jordan Lee"
+];
+
+const FULFILLMENT_STATUS_OPTIONS = [
+  "Items Picked",
+  "Label Printed",
+  "Carrier Selected",
+  "Ready to Ship"
 ];
 
 const selected = new Set();
@@ -821,6 +829,11 @@ function renderOrderStepStatus(order) {
     !isCarrierDone && (carrierSelectedCount > 0 || isPartiallyShipped);
   const isPrintDone = Boolean(order.labelPrinted);
   const isPrintPartial = !isPrintDone && isPartiallyShipped;
+  const isReadyToShipDone = Boolean(order.readyToShip);
+  const isReadyToShipPartial =
+    !isReadyToShipDone &&
+    Array.isArray(order.readyToShipShipments) &&
+    order.readyToShipShipments.length > 0;
 
   const steps = [
     {
@@ -842,6 +855,11 @@ function renderOrderStepStatus(order) {
       label: "Label Print",
       state: isPrintDone ? "done" : isPrintPartial ? "partial" : "pending",
       icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>`
+    },
+    {
+      label: "Ready to Ship",
+      state: isReadyToShipDone ? "done" : isReadyToShipPartial ? "partial" : "pending",
+      icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></svg>`
     }
   ];
 
@@ -945,6 +963,11 @@ const assigneeFilterBtn = document.getElementById("assigneeFilterBtn");
 const assigneeFilterLabel = document.getElementById("assigneeFilterLabel");
 const assigneeFilterMenu = document.getElementById("assigneeFilterMenu");
 const assigneeCheckboxes = document.getElementById("assigneeCheckboxes");
+const fulfillmentFilterWrap = document.getElementById("fulfillmentFilterWrap");
+const fulfillmentFilterBtn = document.getElementById("fulfillmentFilterBtn");
+const fulfillmentFilterLabel = document.getElementById("fulfillmentFilterLabel");
+const fulfillmentFilterMenu = document.getElementById("fulfillmentFilterMenu");
+const fulfillmentCheckboxes = document.getElementById("fulfillmentCheckboxes");
 const dateSortFilter = document.getElementById("dateSortFilter");
 const partialFilter = document.getElementById("partialFilter");
 const addressIssueFilter = document.getElementById("addressIssueFilter");
@@ -960,6 +983,7 @@ const mobileDateSortFilter = document.getElementById("mobileDateSortFilter");
 const mobilePartialFilter = document.getElementById("mobilePartialFilter");
 const mobileAddressIssueFilter = document.getElementById("mobileAddressIssueFilter");
 const mobileAssigneeCheckboxes = document.getElementById("mobileAssigneeCheckboxes");
+const mobileFulfillmentCheckboxes = document.getElementById("mobileFulfillmentCheckboxes");
 const mobileFilterClearBtn = document.getElementById("mobileFilterClearBtn");
 const mobileFilterApplyBtn = document.getElementById("mobileFilterApplyBtn");
 const printConfirmBackdrop = document.getElementById("printConfirmBackdrop");
@@ -1210,6 +1234,33 @@ function isOrderPartiallyShipped(order) {
   return Boolean(order.partiallyShipped && shipped > 0 && remaining.length > 0);
 }
 
+function orderMatchesFulfillmentStatus(order, status) {
+  const allShipments = getAllOrderShipments(order);
+  const remaining = getOrderShipments(order);
+  const activeShipments = remaining.length ? remaining : allShipments;
+  const activePickKeys = activeShipments.flatMap((s) =>
+    s.items.map((p) => `${order.id}::${s.id}::${p.sku}`)
+  );
+  const pickedCount = activePickKeys.filter((k) => pickedProducts.has(k)).length;
+  const carrierSelectedCount = activeShipments.filter((s) =>
+    Boolean(getShipmentSettings(order, s).carrier)
+  ).length;
+
+  if (status === "Items Picked") {
+    return Boolean(order.labelPrinted) || (activePickKeys.length > 0 && pickedCount === activePickKeys.length);
+  }
+  if (status === "Label Printed") {
+    return Boolean(order.labelPrinted);
+  }
+  if (status === "Carrier Selected") {
+    return Boolean(order.labelPrinted) || (activeShipments.length > 0 && carrierSelectedCount === activeShipments.length);
+  }
+  if (status === "Ready to Ship") {
+    return Boolean(order.readyToShip);
+  }
+  return false;
+}
+
 function getFilteredOrders() {
   const query = state.search.trim().toLowerCase();
   const filtered = ORDERS.filter((order) => {
@@ -1224,6 +1275,12 @@ function getFilteredOrders() {
     }
     if (state.channels.size && !state.channels.has(order.channel)) return false;
     if (state.assignees.size && !state.assignees.has(getOrderAssignee(order.id))) {
+      return false;
+    }
+    if (
+      state.fulfillmentStatuses.size &&
+      ![...state.fulfillmentStatuses].some((s) => orderMatchesFulfillmentStatus(order, s))
+    ) {
       return false;
     }
     if (state.partialOnly && !isOrderPartiallyShipped(order)) {
@@ -1303,7 +1360,7 @@ function renderOrders() {
             0
           );
         const claimStatusHtml = order.labelPrinted
-          ? `<div class="order-card-claim is-printed">Label printed</div>`
+          ? `<div class="order-card-claim is-printed"></div>`
           : isLocked
             ? `<div class="order-card-claim is-locked-by-other">${claim.assigned ? "Assigned to" : "Claimed by"} <strong>${escapeHtml(claim.picker)}</strong> · ${formatClaimRemaining(claim.remainingMs)}</div>`
             : isClaimedByMe
@@ -1423,7 +1480,27 @@ function renderOrders() {
         }
         selectOrder(orderId);
       } else {
+        if (order) {
+        if (!order.printedCarriers) order.printedCarriers = {};
+        printedIds.forEach((sid) => {
+          const cfg = shipmentConfig.get(`${orderId}::${sid}`);
+          if (cfg && cfg.carrier) {
+            order.printedCarriers[sid] = cfg.carrier;
+          }
+        });
+      }
+      if (focusedOrderId === orderId) {
+        printedIds.forEach((sid) => {
+          const prefix = `${orderId}::${sid}::`;
+          [...pickedProducts].forEach((k) => {
+            if (k.startsWith(prefix)) pickedProducts.delete(k);
+          });
+          shipmentConfig.delete(`${orderId}::${sid}`);
+          shipmentBoxes.delete(`${orderId}::${sid}`);
+        });
+      } else {
         deselectOrder(orderId);
+      }
       }
       pickingMode = false;
       renderOrders();
@@ -1477,7 +1554,27 @@ function renderOrders() {
       const orderId = el.dataset.release;
       releaseOrderClaim(orderId);
       if (selected.has(orderId)) {
+        if (order) {
+        if (!order.printedCarriers) order.printedCarriers = {};
+        printedIds.forEach((sid) => {
+          const cfg = shipmentConfig.get(`${orderId}::${sid}`);
+          if (cfg && cfg.carrier) {
+            order.printedCarriers[sid] = cfg.carrier;
+          }
+        });
+      }
+      if (focusedOrderId === orderId) {
+        printedIds.forEach((sid) => {
+          const prefix = `${orderId}::${sid}::`;
+          [...pickedProducts].forEach((k) => {
+            if (k.startsWith(prefix)) pickedProducts.delete(k);
+          });
+          shipmentConfig.delete(`${orderId}::${sid}`);
+          shipmentBoxes.delete(`${orderId}::${sid}`);
+        });
+      } else {
         deselectOrder(orderId);
+      }
       }
       toast(`Order ${orderId} released back to available orders.`);
       renderOrders();
@@ -1801,8 +1898,8 @@ function renderOrderDetail() {
     !isOrderLockedByOther(o.id);
 
   orderDetailFooter.innerHTML = `
-    ${isMergedOrder
-      ? `<button type="button" class="secondary-btn unmerge-order-btn" id="unmergeFromViewBtn" ${canUnmerge ? "" : 'disabled title="Cannot unmerge after items have been picked or shipped"'}>Unmerge Order</button>`
+    ${canUnmerge
+      ? `<button type="button" class="secondary-btn unmerge-order-btn" id="unmergeFromViewBtn">Unmerge Order</button>`
       : ""
     }
     <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
@@ -2008,22 +2105,23 @@ function renderRight() {
     <div class="selected-list">
       ${list
       .map((o, orderIdx) => {
-        const shipments = o.labelPrinted
-          ? getAllOrderShipments(o)
-          : getOrderShipments(o);
+        const isFocused = focusedOrderId === o.id;
+        const allShipments = getAllOrderShipments(o);
+        const pendingShipments = o.labelPrinted ? allShipments : getOrderShipments(o);
+        const shipments = isFocused || o.labelPrinted ? allShipments : pendingShipments;
         const hasMultipleShipments = shipments.length > 1;
         const isCollapsed = !expandedOrders.has(o.id);
-        const allOrderItems = shipments.flatMap((s) =>
+        const allOrderItems = pendingShipments.flatMap((s) =>
           s.items.map((p) => `${o.id}::${s.id}::${p.sku}`)
         );
         const totalItemsCount = allOrderItems.length;
         const pickedItemsCount = o.labelPrinted
           ? totalItemsCount
           : allOrderItems.filter((k) => pickedProducts.has(k)).length;
-        const totalShipments = shipments.length;
+        const totalShipments = pendingShipments.length;
         const readyShipmentsCount = o.labelPrinted
           ? totalShipments
-          : shipments.filter((s) =>
+          : pendingShipments.filter((s) =>
               Boolean(getShipmentSettings(o, s).carrier)
             ).length;
         const orderCarriersReady =
@@ -2044,7 +2142,6 @@ function renderRight() {
           pickedStatusLabel = `All picked <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>`;
         }
         const orderNum = orderNumbers.get(o.id) || "";
-        const isFocused = focusedOrderId === o.id;
         const effectiveCollapsed = !isFocused;
         const navIdx = focusNavList.findIndex((x) => x.id === o.id);
         const prevOrder = navIdx > 0 ? focusNavList[navIdx - 1] : null;
@@ -2160,10 +2257,24 @@ function renderRight() {
                 ${shipments
             .map((s) => {
               const settings = getShipmentSettings(o, s);
-              const shipmentAllPicked = s.items.every((p) =>
-                pickedProducts.has(`${o.id}::${s.id}::${p.sku}`)
-              );
-              const shipmentReady = shipmentAllPicked && Boolean(settings.carrier);
+              const isOrderPrinted =
+                Boolean(o.labelPrinted) ||
+                (Array.isArray(o.shippedShipmentIds) &&
+                  o.shippedShipmentIds.includes(s.id));
+              const isShipmentReadyToShip =
+                Boolean(o.readyToShip) ||
+                (Array.isArray(o.readyToShipShipments) &&
+                  o.readyToShipShipments.includes(s.id));
+              const shipmentAllPicked =
+                isOrderPrinted ||
+                s.items.every((p) =>
+                  pickedProducts.has(`${o.id}::${s.id}::${p.sku}`)
+                );
+              const effectiveCarrier =
+                settings.carrier ||
+                (o.printedCarriers && o.printedCarriers[s.id]) ||
+                "";
+              const shipmentReady = shipmentAllPicked && Boolean(effectiveCarrier);
               return `
                       <div class="shipment-block ${hasMultipleShipments ? "is-multi-card" : ""}">
                         ${hasMultipleShipments
@@ -2174,7 +2285,7 @@ function renderRight() {
                                 </div>
                                 <div class="shipment-block-meta">
                                   <span class="shipment-block-count">${s.items.length} ${s.items.length === 1 ? "item" : "items"}</span>
-                                  <span class="shipment-block-state ${shipmentReady ? "is-ready" : ""}">${shipmentReady ? "Ready" : "Pending"}</span>
+                                  <span class="shipment-block-state ${shipmentReady || isShipmentReadyToShip ? "is-ready" : ""}">${isShipmentReadyToShip ? "Ready to Ship ✓" : isOrderPrinted ? "Label Printed" : shipmentReady ? "Ready" : "Pending"}</span>
                                 </div>
                               </div>`
                   : ""
@@ -2194,7 +2305,7 @@ function renderRight() {
                               ${s.items
                   .map((p) => {
                     const pickKey = `${o.id}::${s.id}::${p.sku}`;
-                    const isPicked = pickedProducts.has(pickKey);
+                    const isPicked = isOrderPrinted || pickedProducts.has(pickKey);
                     return `
                                     <div class="product-row ${isPicked ? "is-picked" : ""}">
                                       <div>
@@ -2209,6 +2320,7 @@ function renderRight() {
                                           class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
                                           data-pick="${escapeHtml(pickKey)}"
                                           aria-pressed="${isPicked}"
+                                          ${isOrderPrinted ? "disabled" : ""}
                                         >
                                           ${isPicked ? "Picked ✓" : "Mark as picked"}
                                         </button>
@@ -2303,8 +2415,8 @@ function renderRight() {
                         <div class="shipment-section-row shipment-controls">
                           <div class="shipment-section-aside">
                             <div class="shipment-section-title">Carrier</div>
-                            <div class="shipment-section-sub ${shipmentAllPicked && settings.carrier ? "is-selected" : ""}">
-                              ${!shipmentAllPicked ? "Pick all items first" : settings.carrier ? escapeHtml(settings.carrier) : "Select shipping carrier"}
+                            <div class="shipment-section-sub ${shipmentAllPicked && effectiveCarrier ? "is-selected" : ""}">
+                              ${!shipmentAllPicked ? "Pick all items first" : effectiveCarrier ? escapeHtml(effectiveCarrier) : "Select shipping carrier"}
                             </div>
                           </div>
                           <div class="shipment-section-content">
@@ -2313,13 +2425,13 @@ function renderRight() {
                                 class="shipment-select"
                                 data-carrier-select="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
                                 aria-label="Choose carrier for ${escapeHtml(o.id)} ${escapeHtml(s.label)}"
-                                ${shipmentAllPicked ? "" : "disabled"}
-                                title="${shipmentAllPicked ? "" : "Pick all items first to select a carrier"}"
+                                ${shipmentAllPicked && !isOrderPrinted ? "" : "disabled"}
+                                title="${isOrderPrinted ? "Label already printed" : shipmentAllPicked ? "" : "Pick all items first to select a carrier"}"
                               >
                                 <option value="">Choose carrier</option>
                                 ${CARRIER_OPTIONS.map(
                   (opt) =>
-                    `<option value="${escapeHtml(opt)}" ${settings.carrier === opt ? "selected" : ""
+                    `<option value="${escapeHtml(opt)}" ${effectiveCarrier === opt ? "selected" : ""
                     }>${escapeHtml(opt)}</option>`
                 ).join("")}
                               </select>
@@ -2327,17 +2439,28 @@ function renderRight() {
                             </div>
                           </div>
                         </div>
-                        ${shipmentAllPicked && settings.carrier
+                        ${isOrderPrinted
                   ? `<div class="shipment-footer">
                                 <button
                                   type="button"
-                                  class="print-label-sm-btn"
-                                  data-print-shipment="${escapeHtml(o.id)}::${escapeHtml(s.label)}"
+                                  class="print-label-sm-btn ready-to-ship-btn ${isShipmentReadyToShip ? "is-done" : ""}"
+                                  data-ready-to-ship="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
+                                  ${isShipmentReadyToShip ? "disabled" : ""}
                                 >
-                                  Print Label
+                                  ${isShipmentReadyToShip ? "Ready to Ship ✓" : "Ready to Ship"}
                                 </button>
                               </div>`
-                  : ""
+                  : shipmentAllPicked && effectiveCarrier
+                    ? `<div class="shipment-footer">
+                                  <button
+                                    type="button"
+                                    class="print-label-sm-btn"
+                                    data-print-shipment="${escapeHtml(o.id)}::${escapeHtml(s.label)}"
+                                  >
+                                    Print Label
+                                  </button>
+                                </div>`
+                    : ""
                 }
                       </div>
                     `;
@@ -2592,6 +2715,37 @@ function renderRight() {
   rightContent.querySelectorAll("[data-remove]").forEach((btn) => {
     btn.onclick = () => {
       deselectOrder(btn.dataset.remove);
+      renderOrders();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-ready-to-ship]").forEach((btn) => {
+    btn.onclick = () => {
+      const [orderId, shipmentId] = (btn.dataset.readyToShip || "").split("::");
+      const order = ORDERS.find((x) => x.id === orderId);
+      if (!order) return;
+      if (!Array.isArray(order.readyToShipShipments)) {
+        order.readyToShipShipments = [];
+      }
+      if (shipmentId && !order.readyToShipShipments.includes(shipmentId)) {
+        order.readyToShipShipments.push(shipmentId);
+      }
+      const allShips = getAllOrderShipments(order);
+      const allMarkedReady =
+        allShips.length > 0 &&
+        allShips.every((sh) => order.readyToShipShipments.includes(sh.id));
+      if (allMarkedReady) {
+        order.readyToShip = true;
+        order.stage = "Sent to shipper";
+      }
+      addOrderLog(orderId, {
+        action: "Ready to Ship",
+        actor: CURRENT_PICKER,
+        detail: `${shipmentId || "Order"} packed, labelled, and marked ready to ship`,
+        type: "shipped"
+      });
+      toast(`Order ${orderId}${shipmentId ? ` (${shipmentId})` : ""} marked Ready to Ship.`);
+      updateFulfilledCount();
       renderOrders();
     };
   });
@@ -2988,6 +3142,7 @@ clearAllBtn.addEventListener("click", () => {
   state.search = "";
   state.channels.clear();
   state.assignees.clear();
+  state.fulfillmentStatuses.clear();
   state.partialOnly = false;
   state.addressIssueOnly = false;
   state.dateSort = "asc";
@@ -3000,6 +3155,7 @@ clearAllBtn.addEventListener("click", () => {
   syncSelectStyle(dateSortFilter);
   renderChannelFilter();
   renderAssigneeFilter();
+  renderFulfillmentFilter();
 
   renderOrders();
 });
@@ -3072,6 +3228,10 @@ channelFilterBtn.addEventListener("click", (event) => {
   if (!isOpen) {
     assigneeFilterMenu.hidden = true;
     assigneeFilterBtn.setAttribute("aria-expanded", "false");
+    if (fulfillmentFilterMenu) {
+      fulfillmentFilterMenu.hidden = true;
+      fulfillmentFilterBtn.setAttribute("aria-expanded", "false");
+    }
   }
 });
 
@@ -3114,6 +3274,61 @@ function renderAssigneeFilter() {
   });
 }
 
+function renderFulfillmentFilter() {
+  if (!fulfillmentFilterLabel || !fulfillmentFilterBtn || !fulfillmentCheckboxes) return;
+  const count = state.fulfillmentStatuses.size;
+  if (count === 0) {
+    fulfillmentFilterLabel.textContent = "Progress";
+  } else if (count === 1) {
+    fulfillmentFilterLabel.textContent = [...state.fulfillmentStatuses][0];
+  } else {
+    fulfillmentFilterLabel.textContent = `Progress (${count})`;
+  }
+  fulfillmentFilterBtn.classList.toggle("has-value", count > 0);
+
+  fulfillmentCheckboxes.innerHTML = FULFILLMENT_STATUS_OPTIONS.map(
+    (status) => `
+      <label class="multi-select-option">
+        <input
+          type="checkbox"
+          value="${escapeHtml(status)}"
+          data-fulfillment-filter="${escapeHtml(status)}"
+          ${state.fulfillmentStatuses.has(status) ? "checked" : ""}
+        />
+        <span>${escapeHtml(status)}</span>
+      </label>
+    `
+  ).join("");
+
+  fulfillmentCheckboxes.querySelectorAll("[data-fulfillment-filter]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      if (cb.checked) {
+        state.fulfillmentStatuses.add(cb.dataset.fulfillmentFilter);
+      } else {
+        state.fulfillmentStatuses.delete(cb.dataset.fulfillmentFilter);
+      }
+      state.page = 1;
+      renderFulfillmentFilter();
+      renderOrders();
+    });
+  });
+}
+
+if (fulfillmentFilterBtn) {
+  fulfillmentFilterBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const isOpen = !fulfillmentFilterMenu.hidden;
+    fulfillmentFilterMenu.hidden = isOpen;
+    fulfillmentFilterBtn.setAttribute("aria-expanded", String(!isOpen));
+    if (!isOpen) {
+      channelFilterMenu.hidden = true;
+      channelFilterBtn.setAttribute("aria-expanded", "false");
+      assigneeFilterMenu.hidden = true;
+      assigneeFilterBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+}
+
 assigneeFilterBtn.addEventListener("click", (event) => {
   event.stopPropagation();
   const isOpen = !assigneeFilterMenu.hidden;
@@ -3122,6 +3337,10 @@ assigneeFilterBtn.addEventListener("click", (event) => {
   if (!isOpen) {
     channelFilterMenu.hidden = true;
     channelFilterBtn.setAttribute("aria-expanded", "false");
+    if (fulfillmentFilterMenu) {
+      fulfillmentFilterMenu.hidden = true;
+      fulfillmentFilterBtn.setAttribute("aria-expanded", "false");
+    }
   }
 });
 
@@ -3133,6 +3352,10 @@ document.addEventListener("click", (event) => {
   if (!assigneeFilterWrap.contains(event.target)) {
     assigneeFilterMenu.hidden = true;
     assigneeFilterBtn.setAttribute("aria-expanded", "false");
+  }
+  if (fulfillmentFilterWrap && !fulfillmentFilterWrap.contains(event.target)) {
+    fulfillmentFilterMenu.hidden = true;
+    fulfillmentFilterBtn.setAttribute("aria-expanded", "false");
   }
 });
 
@@ -3267,7 +3490,27 @@ function closePrintingStatusPopup() {
 
     shipmentsByOrder.forEach((printedIds, orderId) => {
       const order = ORDERS.find((x) => x.id === orderId);
-      deselectOrder(orderId);
+      if (order) {
+        if (!order.printedCarriers) order.printedCarriers = {};
+        printedIds.forEach((sid) => {
+          const cfg = shipmentConfig.get(`${orderId}::${sid}`);
+          if (cfg && cfg.carrier) {
+            order.printedCarriers[sid] = cfg.carrier;
+          }
+        });
+      }
+      if (focusedOrderId === orderId) {
+        printedIds.forEach((sid) => {
+          const prefix = `${orderId}::${sid}::`;
+          [...pickedProducts].forEach((k) => {
+            if (k.startsWith(prefix)) pickedProducts.delete(k);
+          });
+          shipmentConfig.delete(`${orderId}::${sid}`);
+          shipmentBoxes.delete(`${orderId}::${sid}`);
+        });
+      } else {
+        deselectOrder(orderId);
+      }
       if (!order) return;
       if (!Array.isArray(order.shippedShipmentIds)) {
         order.shippedShipmentIds = [];
@@ -3388,7 +3631,7 @@ function showAllPickedPopup() {
 
   allPickedCloseTimer = setTimeout(() => {
     closeAllPickedPopup();
-  }, 2000);
+  }, 1000);
 }
 
 allPickedBackdrop.addEventListener("click", closeAllPickedPopup);
@@ -3656,6 +3899,9 @@ function updateMobileFilterUI() {
   state.assignees.forEach((name) => {
     chips.push({ type: "assignee", value: name, label: `Claimed: ${name}` });
   });
+  state.fulfillmentStatuses.forEach((status) => {
+    chips.push({ type: "fulfillment", value: status, label: status });
+  });
 
   mobileFilterCount.textContent = chips.length;
   mobileFilterCount.hidden = chips.length === 0;
@@ -3704,6 +3950,9 @@ function updateMobileFilterUI() {
       } else if (type === "assignee") {
         state.assignees.delete(val);
         renderAssigneeFilter();
+      } else if (type === "fulfillment") {
+        state.fulfillmentStatuses.delete(val);
+        renderFulfillmentFilter();
       }
       state.page = 1;
       renderOrders();
@@ -3741,6 +3990,21 @@ function openMobileFilterModal() {
       </label>
     `
   ).join("");
+  if (mobileFulfillmentCheckboxes) {
+    mobileFulfillmentCheckboxes.innerHTML = FULFILLMENT_STATUS_OPTIONS.map(
+      (status) => `
+        <label class="multi-select-option">
+          <input
+            type="checkbox"
+            value="${escapeHtml(status)}"
+            data-mobile-fulfillment="${escapeHtml(status)}"
+            ${state.fulfillmentStatuses.has(status) ? "checked" : ""}
+          />
+          <span>${escapeHtml(status)}</span>
+        </label>
+      `
+    ).join("");
+  }
   mobileFilterBackdrop.hidden = false;
   mobileFilterModal.hidden = false;
 }
@@ -3768,6 +4032,13 @@ mobileFilterClearBtn.addEventListener("click", () => {
     .forEach((cb) => {
       cb.checked = false;
     });
+  if (mobileFulfillmentCheckboxes) {
+    mobileFulfillmentCheckboxes
+      .querySelectorAll("[data-mobile-fulfillment]")
+      .forEach((cb) => {
+        cb.checked = false;
+      });
+  }
 });
 
 mobileFilterApplyBtn.addEventListener("click", () => {
@@ -3786,6 +4057,14 @@ mobileFilterApplyBtn.addEventListener("click", () => {
     .forEach((cb) => {
       state.assignees.add(cb.value);
     });
+  state.fulfillmentStatuses.clear();
+  if (mobileFulfillmentCheckboxes) {
+    mobileFulfillmentCheckboxes
+      .querySelectorAll("[data-mobile-fulfillment]:checked")
+      .forEach((cb) => {
+        state.fulfillmentStatuses.add(cb.value);
+      });
+  }
   state.page = 1;
 
   partialFilter.checked = state.partialOnly;
@@ -3794,6 +4073,7 @@ mobileFilterApplyBtn.addEventListener("click", () => {
   syncSelectStyle(dateSortFilter);
   renderChannelFilter();
   renderAssigneeFilter();
+  renderFulfillmentFilter();
 
   closeMobileFilterModal();
   renderOrders();
@@ -4087,7 +4367,27 @@ if (assignToSelect) {
     targetIds.forEach((orderId) => {
       claimOrder(orderId, targetUser, { assigned: true });
       if (processMode === "batch" && selected.has(orderId)) {
+        if (order) {
+        if (!order.printedCarriers) order.printedCarriers = {};
+        printedIds.forEach((sid) => {
+          const cfg = shipmentConfig.get(`${orderId}::${sid}`);
+          if (cfg && cfg.carrier) {
+            order.printedCarriers[sid] = cfg.carrier;
+          }
+        });
+      }
+      if (focusedOrderId === orderId) {
+        printedIds.forEach((sid) => {
+          const prefix = `${orderId}::${sid}::`;
+          [...pickedProducts].forEach((k) => {
+            if (k.startsWith(prefix)) pickedProducts.delete(k);
+          });
+          shipmentConfig.delete(`${orderId}::${sid}`);
+          shipmentBoxes.delete(`${orderId}::${sid}`);
+        });
+      } else {
         deselectOrder(orderId);
+      }
       }
     });
 
@@ -4310,4 +4610,5 @@ syncProcessModeUIAndUrl();
 updateFulfilledCount();
 renderChannelFilter();
 renderAssigneeFilter();
+renderFulfillmentFilter();
 renderOrders();

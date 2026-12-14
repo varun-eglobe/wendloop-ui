@@ -252,6 +252,18 @@
                   </div>
                 </div>
 
+                <div class="multi-select-field" id="fulfillmentFilterWrap">
+                  <button type="button" id="fulfillmentFilterBtn" class="multi-select-btn" aria-haspopup="listbox"
+                    aria-expanded="false">
+                    <span id="fulfillmentFilterLabel">Progress</span>
+                  </button>
+                  <img src="assets/d3de6.svg" alt="" width="24" height="24" class="select-chevron" />
+                  <div id="fulfillmentFilterMenu" class="multi-select-menu" role="listbox" aria-multiselectable="true"
+                    hidden>
+                    <div id="fulfillmentCheckboxes" class="multi-select-options"></div>
+                  </div>
+                </div>
+
                 <div class="select-field">
                   <select id="dateSortFilter" class="native-select" aria-label="Sort by date">
                     <option value="asc" selected>Date: Oldest</option>
@@ -496,6 +508,10 @@
       <div class="shipment-field">
         <span class="shipment-field-label">Claimed by</span>
         <div id="mobileAssigneeCheckboxes" class="mobile-assignee-list"></div>
+      </div>
+      <div class="shipment-field">
+        <span class="shipment-field-label">Progress</span>
+        <div id="mobileFulfillmentCheckboxes" class="mobile-assignee-list"></div>
       </div>
       <div class="shipment-field">
         <span class="shipment-field-label">Order status</span>
