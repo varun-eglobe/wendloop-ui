@@ -2175,6 +2175,25 @@ body.is-single-mode .selected-card-head .remove-btn {
   color: #dc2626;
 }
 
+.order-head-flag.is-out-of-stock {
+  background-color: #ffedd5;
+  color: #c2410c;
+}
+
+.out-of-stock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #ffedd5;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .selected-customer {
   font-size: 12px;
   color: var(--text-secondary);
@@ -2690,6 +2709,11 @@ body.is-single-mode .selected-card-head .remove-btn {
 .mark-picked-btn:hover {
   background-color: var(--bg-subtle);
   border-color: #d0cece;
+}
+
+.mark-picked-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .mark-picked-btn.is-picked {

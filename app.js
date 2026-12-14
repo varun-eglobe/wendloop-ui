@@ -470,6 +470,19 @@ const SKU_PRICES = {
   "APL-AT4": 99.00
 };
 
+const OUT_OF_STOCK_SKUS = new Set(["LG-MX3S"]);
+
+function isSkuOutOfStock(sku) {
+  return OUT_OF_STOCK_SKUS.has(sku);
+}
+
+function renderOutOfStockBadge() {
+  return `<span class="out-of-stock-tag" title="Out of stock">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></svg>
+    <span>Out of stock</span>
+  </span>`;
+}
+
 const ORDER_ADDRESS_ISSUES = {
   "#10482": {
     reason: "Unverified street suffix & ZIP code mismatch",
@@ -646,11 +659,17 @@ function renderOrderHeaderFlags(order, items = order.items) {
   const hasOrderNote = order.channel !== "Amazon" && Boolean(order.orderNote);
   const hasGiftWrap = items.some((p) => p.giftWrap || p.giftMessage);
   const addressIssue = hasOrderAddressError(order) ? getOrderAddressIssue(order) : null;
+  const outOfStockItems = items.filter((p) => isSkuOutOfStock(p.sku));
   return `${addressIssue
     ? `<span class="order-head-flag is-address-error" title="Address error: ${escapeHtml(addressIssue.reason)}" aria-label="Address error">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><path d="M12 7v4" /><path d="M12 15h.01" /></svg>
         </span>`
     : ""
+    }${outOfStockItems.length
+      ? `<span class="order-head-flag is-out-of-stock" title="Out of stock: ${escapeHtml(outOfStockItems.map((p) => p.name).join(", "))}" aria-label="Out of stock">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></svg>
+        </span>`
+      : ""
     }${hasOrderNote
       ? `<span class="order-head-flag is-note" title="Order note: ${escapeHtml(order.orderNote)}" aria-label="Has order note">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" /><path d="M15 3v4a2 2 0 0 0 2 2h4" /><path d="M7 13h10" /><path d="M7 17h6" /></svg>
@@ -1318,7 +1337,102 @@ function getFilteredOrders() {
   return filtered;
 }
 
+function syncFiltersToUrl() {
+  try {
+    const url = new URL(window.location.href);
+    const setOrDelete = (key, val) => {
+      if (val) {
+        url.searchParams.set(key, val);
+      } else {
+        url.searchParams.delete(key);
+      }
+    };
+
+    setOrDelete("view", state.orderView !== "ready" ? state.orderView : "");
+    setOrDelete("q", state.search.trim());
+    setOrDelete("channels", state.channels.size ? [...state.channels].join(",") : "");
+    setOrDelete("claimed", state.assignees.size ? [...state.assignees].join(",") : "");
+    setOrDelete("progress", state.fulfillmentStatuses.size ? [...state.fulfillmentStatuses].join(",") : "");
+    setOrDelete("partial", state.partialOnly ? "1" : "");
+    setOrDelete("addressIssue", state.addressIssueOnly ? "1" : "");
+    setOrDelete("sort", state.dateSort === "desc" ? "desc" : "");
+
+    window.history.replaceState(null, "", url.toString());
+  } catch {
+    // ignore URL errors
+  }
+}
+
+function applyFiltersFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const viewParam = params.get("view");
+    if (viewParam && typeof VIEW_LABELS !== "undefined" && VIEW_LABELS[viewParam]) {
+      state.orderView = viewParam;
+      if (pageTitle) pageTitle.textContent = VIEW_LABELS[viewParam];
+      if (breadcrumbCurrent) breadcrumbCurrent.textContent = VIEW_LABELS[viewParam];
+      if (sideMenuNav) {
+        sideMenuNav.querySelectorAll("[data-order-view]").forEach((btn) => {
+          const active = btn.dataset.orderView === viewParam;
+          btn.classList.toggle("is-active", active);
+          if (active) btn.setAttribute("aria-current", "page");
+          else btn.removeAttribute("aria-current");
+        });
+      }
+    }
+
+    const qParam = params.get("q");
+    if (qParam) {
+      state.search = qParam;
+      if (searchInput) searchInput.value = qParam;
+    }
+
+    const channelsParam = params.get("channels");
+    if (channelsParam) {
+      channelsParam.split(",").forEach((ch) => {
+        if (CHANNEL_OPTIONS.includes(ch)) state.channels.add(ch);
+      });
+    }
+
+    const claimedParam = params.get("claimed");
+    if (claimedParam) {
+      claimedParam.split(",").forEach((a) => {
+        if (ASSIGNEE_OPTIONS.includes(a)) state.assignees.add(a);
+      });
+    }
+
+    const progressParam = params.get("progress");
+    if (progressParam) {
+      progressParam.split(",").forEach((p) => {
+        if (FULFILLMENT_STATUS_OPTIONS.includes(p)) state.fulfillmentStatuses.add(p);
+      });
+    }
+
+    if (params.get("partial") === "1") {
+      state.partialOnly = true;
+      if (partialFilter) partialFilter.checked = true;
+    }
+
+    if (params.get("addressIssue") === "1") {
+      state.addressIssueOnly = true;
+      if (addressIssueFilter) addressIssueFilter.checked = true;
+    }
+
+    const sortParam = params.get("sort");
+    if (sortParam === "desc") {
+      state.dateSort = "desc";
+      if (dateSortFilter) {
+        dateSortFilter.value = "desc";
+        syncSelectStyle(dateSortFilter);
+      }
+    }
+  } catch {
+    // ignore URL parsing errors
+  }
+}
+
 function renderOrders() {
+  syncFiltersToUrl();
   updateMergeButtonState();
   const filtered = getFilteredOrders();
   const totalPages = Math.max(1, Math.ceil(filtered.length / state.perPage));
@@ -1391,7 +1505,7 @@ function renderOrders() {
               <div class="order-card-id-row">
                 <span class="order-card-id">${escapeHtml(order.id)}</span>
                 ${order.mergedFromOrders && order.mergedFromOrders.length > 1
-                  ? `<span class="order-merged-icon" title="Merged order (${escapeHtml(order.mergedFromOrders.map((m) => m.id).join(", "))})" aria-label="Merged order">
+            ? `<span class="order-merged-icon" title="Merged order (${escapeHtml(order.mergedFromOrders.map((m) => m.id).join(", "))})" aria-label="Merged order">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M9 3H5a2 2 0 0 0-2 2v4" />
                         <path d="M3 15v4a2 2 0 0 0 2 2h4" />
@@ -1403,17 +1517,17 @@ function renderOrders() {
                         <path d="m17.5 9-3 3 3 3" />
                       </svg>
                     </span>`
-                  : ""
-                }
+            : ""
+          }
                 ${isLocked
-                  ? `<span class="order-locked-icon" title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})" aria-label="Locked by ${escapeHtml(claim.picker)}">
+            ? `<span class="order-locked-icon" title="Reserved by ${escapeHtml(claim.picker)} (${formatClaimRemaining(claim.remainingMs)})" aria-label="Locked by ${escapeHtml(claim.picker)}">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
                         <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                       </svg>
                     </span>`
-                  : ""
-                }
+            : ""
+          }
                 ${renderOrderHeaderFlags(order, order.labelPrinted ? order.items : remainingShipments.flatMap((s) => s.items))}
                 ${isPartiallyShipped
             ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
@@ -1480,27 +1594,7 @@ function renderOrders() {
         }
         selectOrder(orderId);
       } else {
-        if (order) {
-        if (!order.printedCarriers) order.printedCarriers = {};
-        printedIds.forEach((sid) => {
-          const cfg = shipmentConfig.get(`${orderId}::${sid}`);
-          if (cfg && cfg.carrier) {
-            order.printedCarriers[sid] = cfg.carrier;
-          }
-        });
-      }
-      if (focusedOrderId === orderId) {
-        printedIds.forEach((sid) => {
-          const prefix = `${orderId}::${sid}::`;
-          [...pickedProducts].forEach((k) => {
-            if (k.startsWith(prefix)) pickedProducts.delete(k);
-          });
-          shipmentConfig.delete(`${orderId}::${sid}`);
-          shipmentBoxes.delete(`${orderId}::${sid}`);
-        });
-      } else {
         deselectOrder(orderId);
-      }
       }
       pickingMode = false;
       renderOrders();
@@ -1554,27 +1648,7 @@ function renderOrders() {
       const orderId = el.dataset.release;
       releaseOrderClaim(orderId);
       if (selected.has(orderId)) {
-        if (order) {
-        if (!order.printedCarriers) order.printedCarriers = {};
-        printedIds.forEach((sid) => {
-          const cfg = shipmentConfig.get(`${orderId}::${sid}`);
-          if (cfg && cfg.carrier) {
-            order.printedCarriers[sid] = cfg.carrier;
-          }
-        });
-      }
-      if (focusedOrderId === orderId) {
-        printedIds.forEach((sid) => {
-          const prefix = `${orderId}::${sid}::`;
-          [...pickedProducts].forEach((k) => {
-            if (k.startsWith(prefix)) pickedProducts.delete(k);
-          });
-          shipmentConfig.delete(`${orderId}::${sid}`);
-          shipmentBoxes.delete(`${orderId}::${sid}`);
-        });
-      } else {
         deselectOrder(orderId);
-      }
       }
       toast(`Order ${orderId} released back to available orders.`);
       renderOrders();
@@ -1741,9 +1815,9 @@ function renderOrderDetail() {
           ${orderAddressOverrides.has(o.id) ? `<span class="address-verified-badge">Address updated</span>` : ""}
         </div>
         ${(() => {
-          const issue = hasOrderAddressError(o) ? getOrderAddressIssue(o) : null;
-          const issueAlertHtml = issue
-            ? `
+      const issue = hasOrderAddressError(o) ? getOrderAddressIssue(o) : null;
+      const issueAlertHtml = issue
+        ? `
               <div class="address-issue-alert">
                 <div class="address-issue-head">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
@@ -1751,15 +1825,15 @@ function renderOrderDetail() {
                 </div>
                 <ul class="address-issue-list">
                   ${(issue.issues || [issue.reason])
-                    .map((point) => `<li>${escapeHtml(point)}</li>`)
-                    .join("")}
+          .map((point) => `<li>${escapeHtml(point)}</li>`)
+          .join("")}
                 </ul>
               </div>
             `
-            : "";
+        : "";
 
-          if (isEditingAddressManually) {
-            return `
+      if (isEditingAddressManually) {
+        return `
               ${issueAlertHtml}
               <div class="address-edit-form">
                 <input type="text" id="editAddrLine1" class="address-edit-input" placeholder="Address line 1" value="${escapeHtml(detailsMeta.shippingAddress.line1)}" aria-label="Address line 1" />
@@ -1773,9 +1847,9 @@ function renderOrderDetail() {
                 </div>
               </div>
             `;
-          }
+      }
 
-          return `
+      return `
             <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line1)}</div>
             ${detailsMeta.shippingAddress.line2 ? `<div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.line2)}</div>` : ""}
             <div class="detail-info-line">${escapeHtml(detailsMeta.shippingAddress.cityStateZip)}</div>
@@ -1783,7 +1857,7 @@ function renderOrderDetail() {
             <div class="detail-info-line">Phone: ${escapeHtml(detailsMeta.shippingAddress.phone)}</div>
             ${issueAlertHtml}
             ${issue
-              ? `
+          ? `
                 <div class="address-issue-card">
                   <div class="address-suggested-box">
                     <div class="address-suggested-label">Suggested address</div>
@@ -1796,10 +1870,10 @@ function renderOrderDetail() {
                   </div>
                 </div>
               `
-              : ""
-            }
+          : ""
+        }
           `;
-        })()}
+    })()}
       </div>
 
       ${renderOrderNotes(o)}
@@ -2122,8 +2196,8 @@ function renderRight() {
         const readyShipmentsCount = o.labelPrinted
           ? totalShipments
           : pendingShipments.filter((s) =>
-              Boolean(getShipmentSettings(o, s).carrier)
-            ).length;
+            Boolean(getShipmentSettings(o, s).carrier)
+          ).length;
         const orderCarriersReady =
           totalShipments > 0 && readyShipmentsCount === totalShipments;
         const shipmentStatusClass = orderCarriersReady
@@ -2247,12 +2321,12 @@ function renderRight() {
               </div>
               <div class="selected-card-body ${hasMultipleShipments ? "has-multi-shipments" : ""}" ${effectiveCollapsed ? "hidden" : ""}>
                 ${o.labelPrinted
-                  ? `<div class="printed-order-banner">
+            ? `<div class="printed-order-banner">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></svg>
                       <span><strong>Label Printed:</strong> All shipments for this order have been processed.</span>
                     </div>`
-                  : ""
-                }
+            : ""
+          }
                 ${renderOrderNotes(o)}
                 ${shipments
             .map((s) => {
@@ -2305,11 +2379,12 @@ function renderRight() {
                               ${s.items
                   .map((p) => {
                     const pickKey = `${o.id}::${s.id}::${p.sku}`;
-                    const isPicked = isOrderPrinted || pickedProducts.has(pickKey);
+                    const isOutOfStock = isSkuOutOfStock(p.sku);
+                    const isPicked = !isOutOfStock && (isOrderPrinted || pickedProducts.has(pickKey));
                     return `
-                                    <div class="product-row ${isPicked ? "is-picked" : ""}">
+                                    <div class="product-row ${isPicked ? "is-picked" : ""} ${isOutOfStock ? "is-out-of-stock" : ""}">
                                       <div>
-                                        <div class="product-name">${escapeHtml(p.name)}</div>
+                                        <div class="product-name">${escapeHtml(p.name)} ${isOutOfStock ? renderOutOfStockBadge() : ""}</div>
                                         ${renderItemMeta(p.sku)}
                                         ${renderItemGiftWrap(p)}
                                       </div>
@@ -2320,7 +2395,8 @@ function renderRight() {
                                           class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
                                           data-pick="${escapeHtml(pickKey)}"
                                           aria-pressed="${isPicked}"
-                                          ${isOrderPrinted ? "disabled" : ""}
+                                          ${isOrderPrinted || isOutOfStock ? "disabled" : ""}
+                                          title="${isOutOfStock ? "Out of stock — cannot pick" : ""}"
                                         >
                                           ${isPicked ? "Picked ✓" : "Mark as picked"}
                                         </button>
@@ -2893,7 +2969,7 @@ function renderAllProductsModal() {
         (g) => `
               <tr>
                 <td>
-                  <div class="modal-product-name">${escapeHtml(g.name)}</div>
+                  <div class="modal-product-name">${escapeHtml(g.name)} ${isSkuOutOfStock(g.sku) ? renderOutOfStockBadge() : ""}</div>
                   <div class="sku">${escapeHtml(g.sku)}</div>
                 </td>
                 <td><span class="location-tag">Rack ${escapeHtml(g.rack)}</span></td>
@@ -2927,6 +3003,7 @@ function renderAllProductsModal() {
                           class="mark-picked-btn ${g.allPicked ? "is-picked" : ""}"
                           data-modal-pick-group="${escapeHtml(g.sku)}"
                           aria-pressed="${g.allPicked}"
+                          ${isSkuOutOfStock(g.sku) ? 'disabled title="Out of stock — cannot pick"' : ""}
                         >
                           ${g.allPicked ? "All picked ✓" : "Pick all"}
                         </button>`
@@ -2935,6 +3012,7 @@ function renderAllProductsModal() {
                           class="mark-picked-btn ${g.entries[0].isPicked ? "is-picked" : ""}"
                           data-modal-pick="${escapeHtml(g.entries[0].pickKey)}"
                           aria-pressed="${g.entries[0].isPicked}"
+                          ${isSkuOutOfStock(g.sku) ? 'disabled title="Out of stock — cannot pick"' : ""}
                         >
                           ${g.entries[0].isPicked ? "Picked ✓" : "Mark as picked"}
                         </button>`
@@ -4242,12 +4320,12 @@ function openMergeModal() {
       <h3 class="merge-section-title">Compare Orders &amp; Select Shipping Address</h3>
       <div class="merge-address-grid">
         ${ordersToMerge
-          .map((o) => {
-            const meta = getOrderDetailsMeta(o);
-            const addr = meta.shippingAddress;
-            const isChosen = o.id === selectedMergeAddressOrderId;
-            const orderItemCount = o.items.reduce((sum, item) => sum + item.qty, 0);
-            return `
+      .map((o) => {
+        const meta = getOrderDetailsMeta(o);
+        const addr = meta.shippingAddress;
+        const isChosen = o.id === selectedMergeAddressOrderId;
+        const orderItemCount = o.items.reduce((sum, item) => sum + item.qty, 0);
+        return `
               <label class="merge-address-col ${isChosen ? "is-selected" : ""}" data-merge-addr-id="${escapeHtml(o.id)}">
                 <div class="merge-address-col-head">
                   <div class="merge-address-radio-wrap">
@@ -4260,9 +4338,9 @@ function openMergeModal() {
                   <span class="merge-col-head-right">
                     <span class="merge-address-channel">${escapeHtml(o.channel)}</span>
                     ${canRemoveOrder
-                      ? `<button type="button" class="merge-col-remove-btn" data-merge-remove="${escapeHtml(o.id)}" title="Remove ${escapeHtml(o.id)} from merge">Remove</button>`
-                      : ""
-                    }
+            ? `<button type="button" class="merge-col-remove-btn" data-merge-remove="${escapeHtml(o.id)}" title="Remove ${escapeHtml(o.id)} from merge">Remove</button>`
+            : ""
+          }
                   </span>
                 </div>
                 <div class="merge-address-section">
@@ -4282,8 +4360,8 @@ function openMergeModal() {
                   <div class="merge-col-products-title">Products (${orderItemCount} ${orderItemCount === 1 ? "item" : "items"})</div>
                   <div class="merge-items-list">
                     ${o.items
-                      .map(
-                        (item) => `
+            .map(
+              (item) => `
                           <div class="merge-item-row">
                             <div class="merge-item-info">
                               <span class="merge-item-name">${escapeHtml(item.name)}</span>
@@ -4292,14 +4370,14 @@ function openMergeModal() {
                             <span class="merge-item-qty">&times;${item.qty}</span>
                           </div>
                         `
-                      )
-                      .join("")}
+            )
+            .join("")}
                   </div>
                 </div>
               </label>
             `;
-          })
-          .join("")}
+      })
+      .join("")}
       </div>
     </div>
   `;
@@ -4367,27 +4445,7 @@ if (assignToSelect) {
     targetIds.forEach((orderId) => {
       claimOrder(orderId, targetUser, { assigned: true });
       if (processMode === "batch" && selected.has(orderId)) {
-        if (order) {
-        if (!order.printedCarriers) order.printedCarriers = {};
-        printedIds.forEach((sid) => {
-          const cfg = shipmentConfig.get(`${orderId}::${sid}`);
-          if (cfg && cfg.carrier) {
-            order.printedCarriers[sid] = cfg.carrier;
-          }
-        });
-      }
-      if (focusedOrderId === orderId) {
-        printedIds.forEach((sid) => {
-          const prefix = `${orderId}::${sid}::`;
-          [...pickedProducts].forEach((k) => {
-            if (k.startsWith(prefix)) pickedProducts.delete(k);
-          });
-          shipmentConfig.delete(`${orderId}::${sid}`);
-          shipmentBoxes.delete(`${orderId}::${sid}`);
-        });
-      } else {
         deselectOrder(orderId);
-      }
       }
     });
 
@@ -4607,6 +4665,7 @@ setInterval(() => {
 }, 30000);
 
 syncProcessModeUIAndUrl();
+applyFiltersFromUrl();
 updateFulfilledCount();
 renderChannelFilter();
 renderAssigneeFilter();
