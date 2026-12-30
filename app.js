@@ -332,6 +332,74 @@ const ORDERS = [
       country: "USA",
       phone: "(512) 555-0184"
     }
+  },
+  {
+    id: "#KIT-201",
+    channel: "Shopify",
+    received: "28 Nov 2026, 8:40 AM",
+    recipient: "Elena Rostova",
+    destination: "Seattle, WA",
+    itemsLabel: "3 items",
+    itemsDetail: "Work-From-Home Starter Kit (Echo Dot, USB-C Cable, PowerCore)",
+    kitName: "Work-From-Home Starter Kit",
+    isKitting: true,
+    kittingApproved: false,
+    items: [
+      { name: "Echo Dot (5th Gen)", sku: "ED-5G-01", qty: 1 },
+      { name: "Amazon Basics USB-C cable, 2-pack", sku: "USBC-2P", qty: 1 },
+      { name: "Anker PowerCore 10000", sku: "ANK-10K", qty: 1 }
+    ],
+    warehouse: "Austin",
+    merchant: "Northline Home",
+    stage: "Kitting",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "30 Nov 2026"
+  },
+  {
+    id: "#KIT-202",
+    channel: "Amazon",
+    received: "28 Nov 2026, 9:55 AM",
+    recipient: "Marcus Vance",
+    destination: "Chicago, IL",
+    itemsLabel: "3 items",
+    itemsDetail: "Reader & Travel Bundle (Kindle Paperwhite, Hydro Flask, PowerCore)",
+    kitName: "Reader & Travel Bundle",
+    isKitting: true,
+    kittingApproved: false,
+    items: [
+      { name: "Kindle Paperwhite (16 GB), Black", sku: "KPW-16B", qty: 1 },
+      { name: "Hydro Flask Wide Mouth 32 oz, Black", sku: "HF-32B", qty: 1 },
+      { name: "Anker PowerCore 10000", sku: "ANK-10K", qty: 1 }
+    ],
+    warehouse: "Dallas",
+    merchant: "Harbor & Oak",
+    stage: "Kitting",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "30 Nov 2026"
+  },
+  {
+    id: "#KIT-203",
+    channel: "WooCommerce",
+    received: "28 Nov 2026, 11:10 AM",
+    recipient: "Priya Nair",
+    destination: "Boston, MA",
+    itemsLabel: "2 items",
+    itemsDetail: "Studio Audio Kit (Sony WH-1000XM5, USB-C Cable)",
+    kitName: "Studio Audio Kit",
+    isKitting: true,
+    kittingApproved: false,
+    items: [
+      { name: "Sony WH-1000XM5 Headphones, Black", sku: "SN-XM5B", qty: 1 },
+      { name: "Amazon Basics USB-C cable, 2-pack", sku: "USBC-2P", qty: 1 }
+    ],
+    warehouse: "Newark",
+    merchant: "Summit Supply Co.",
+    stage: "Kitting",
+    shipper: "Not assigned",
+    tracking: "",
+    shipBy: "1 Dec 2026"
   }
 ];
 
@@ -738,6 +806,37 @@ const pickedProducts = new Set();
 const shipmentConfig = new Map();
 const shipmentBoxes = new Map();
 const expandedOrders = new Set();
+const kittingCompletedOrders = new Set();
+const kittingBoxPicked = new Set();
+const kittingApproverRoles = new Map();
+const KITTING_PERMITTED_ROLES = [
+  "Warehouse Lead",
+  "Shift Supervisor",
+  "Fulfillment Manager"
+];
+
+function getKittingProgress(order) {
+  const shipments = getAllOrderShipments(order);
+  const s = shipments[0] || { id: "s1", items: order.items || [] };
+  const totalComponents = s.items.length;
+  const pickedCount = s.items.filter((p) =>
+    pickedProducts.has(`${order.id}::${s.id}::${p.sku}`)
+  ).length;
+  const allComponentsPicked = totalComponents > 0 && pickedCount === totalComponents;
+  const boxPicked = kittingBoxPicked.has(order.id);
+  const kittingComplete = allComponentsPicked && boxPicked && kittingCompletedOrders.has(order.id);
+  return {
+    shipment: s,
+    totalComponents,
+    pickedCount,
+    completedCount: kittingComplete ? totalComponents : pickedCount,
+    allComponentsPicked,
+    allComponentsCompleted: kittingComplete,
+    boxPicked,
+    kittingComplete,
+    isReadyForApproval: kittingComplete
+  };
+}
 
 function getShipmentBoxes(order, shipment) {
   const key = `${order.id}::${shipment.id}`;
@@ -784,6 +883,8 @@ function resetOrderFulfillmentState(orderId) {
   [...pickedProducts].forEach((k) => {
     if (k.startsWith(`${orderId}::`)) pickedProducts.delete(k);
   });
+  kittingCompletedOrders.delete(orderId);
+  kittingBoxPicked.delete(orderId);
   [...shipmentConfig.keys()].forEach((k) => {
     if (k.startsWith(`${orderId}::`)) shipmentConfig.delete(k);
   });
@@ -816,6 +917,53 @@ function clearSingleSelectionOnly() {
 }
 
 function renderOrderStepStatus(order) {
+  if (order.isKitting && state.orderView === "kitting") {
+    const kp = getKittingProgress(order);
+    const isApproved = Boolean(order.kittingApproved);
+    const kittingSteps = [
+      {
+        label: "Pick Components",
+        state: isApproved || kp.allComponentsPicked ? "done" : kp.pickedCount > 0 ? "partial" : "pending",
+        icon: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="20" y="3.2" width="3.2" height="10.8" rx="1" /><circle cx="21.6" cy="12" r="0.65" fill="currentColor" stroke="none" /><path d="M20 4.3h-1.8c-1.2 0-2.4.2-3.7.7L2 9.8a1.4 1.4 0 0 0 1 2.6l5.8-2.2" /><path d="M7.5 10.7 2.2 13.2a1.4 1.4 0 0 0 1.2 2.5l2.2-1" /><path d="M11.4 8.6 7.6 10.5c-1.1.6-1.6 1.5-1.6 2.8v3.5c0 1.2 1 2 2 2 .6 0 1-.3 1.2-.8-.5-.7-.6-1.4-.6-2.2v-1.8c0-1 .7-1.7 1.8-2.1l1.4-.5c1.5-.2 2.2.8 2.2 2.1 0 1-.6 1.9-1.5 2.9l-1.4 1.6c-.7.8-.5 2 .3 2.6.7.5 1.7.4 2.3-.3l3-3.4c1.1-1.2 1.6-2.5 1.6-4.1v-.7h2" /></svg>`
+      },
+      {
+        label: "Kit Box",
+        state: isApproved || kp.boxPicked ? "done" : "pending",
+        icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>`
+      },
+      {
+        label: "Kitting Complete",
+        state: isApproved || kp.allComponentsCompleted ? "done" : kp.completedCount > 0 ? "partial" : "pending",
+        icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" /></svg>`
+      },
+      {
+        label: "Supervisor Approval",
+        state: isApproved ? "done" : "pending",
+        icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /><path d="m9 12 2 2 4-4" /></svg>`
+      },
+      {
+        label: "Ready to Ship",
+        state: isApproved ? "done" : "pending",
+        icon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></svg>`
+      }
+    ];
+    return `
+      <div class="order-step-strip" aria-label="Kitting progress">
+        ${kittingSteps
+          .map((st) => {
+            const statusText = st.state === "done" ? "Completed" : st.state === "partial" ? "In progress" : "Pending";
+            const stateClass = st.state === "done" ? "is-done" : st.state === "partial" ? "is-partial" : "";
+            return `
+              <span class="order-step-item ${stateClass}" title="${st.label}: ${statusText}" aria-label="${st.label}: ${statusText}">
+                <span class="order-step-icon">${st.icon}</span>
+              </span>
+            `;
+          })
+          .join("")}
+      </div>
+    `;
+  }
+
   const allShipments = getAllOrderShipments(order);
   const remaining = getOrderShipments(order);
   const activeShipments = remaining.length ? remaining : allShipments;
@@ -848,7 +996,9 @@ function renderOrderStepStatus(order) {
     !isCarrierDone && (carrierSelectedCount > 0 || isPartiallyShipped);
   const isPrintDone = Boolean(order.labelPrinted);
   const isPrintPartial = !isPrintDone && isPartiallyShipped;
-  const isReadyToShipDone = Boolean(order.readyToShip);
+  const isReadyToShipDone = Boolean(
+    order.readyToShip || (order.isKitting && order.kittingApproved)
+  );
   const isReadyToShipPartial =
     !isReadyToShipDone &&
     Array.isArray(order.readyToShipShipments) &&
@@ -967,6 +1117,7 @@ function getOrderAssignee(orderId) {
 }
 
 const searchInput = document.getElementById("searchInput");
+const clearSearchBtn = document.getElementById("clearSearchBtn");
 const sideMenuNav = document.getElementById("sideMenuNav");
 const processModeToggle = document.getElementById("processModeToggle");
 const fullscreenContentBtn = document.getElementById("fullscreenContentBtn");
@@ -1283,13 +1434,19 @@ function orderMatchesFulfillmentStatus(order, status) {
 function getFilteredOrders() {
   const query = state.search.trim().toLowerCase();
   const filtered = ORDERS.filter((order) => {
+    if (state.orderView === "ready" && order.isKitting && !order.kittingApproved) {
+      return false;
+    }
     if (state.orderView === "shipped" && order.stage !== "Sent to shipper") {
       return false;
     }
     if (state.orderView === "on-hold" && order.stage !== "On hold") {
       return false;
     }
-    if (state.orderView === "kitting" || state.orderView === "pickup") {
+    if (state.orderView === "kitting" && !order.isKitting) {
+      return false;
+    }
+    if (state.orderView === "pickup") {
       return false;
     }
     if (state.channels.size && !state.channels.has(order.channel)) return false;
@@ -1386,6 +1543,7 @@ function applyFiltersFromUrl() {
       state.search = qParam;
       if (searchInput) searchInput.value = qParam;
     }
+    updateClearSearchButton();
 
     const channelsParam = params.get("channels");
     if (channelsParam) {
@@ -1432,6 +1590,12 @@ function applyFiltersFromUrl() {
 }
 
 function renderOrders() {
+  const isShippedView = state.orderView === "shipped";
+  const isOnHoldView = state.orderView === "on-hold";
+  const isKittingView = state.orderView === "kitting";
+  const isTableOnlyView = isShippedView || isOnHoldView;
+  document.body.classList.toggle("is-shipped-view", isTableOnlyView);
+  document.body.classList.toggle("is-kitting-view", isKittingView);
   syncFiltersToUrl();
   updateMergeButtonState();
   const filtered = getFilteredOrders();
@@ -1441,7 +1605,13 @@ function renderOrders() {
   const startIndex = (state.page - 1) * state.perPage;
   const pageItems = filtered.slice(startIndex, startIndex + state.perPage);
 
-  availableCount.textContent = `${filtered.length} available`;
+  availableCount.textContent = isShippedView
+    ? `${filtered.length} shipped`
+    : isOnHoldView
+      ? `${filtered.length} on hold`
+      : isKittingView
+        ? `${filtered.length} kitting`
+        : `${filtered.length} available`;
   const allFilteredSelected =
     filtered.length > 0 &&
     filtered.every((o) => selected.has(o.id));
@@ -1450,6 +1620,67 @@ function renderOrders() {
   if (pageItems.length === 0) {
     orderList.innerHTML = "";
     emptyState.hidden = false;
+  } else if (isTableOnlyView) {
+    emptyState.hidden = true;
+    orderList.innerHTML = `
+      <div class="shipped-table-wrap">
+        <table class="shipped-orders-table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Channel</th>
+              <th>Items</th>
+              <th>${isOnHoldView ? "Note" : "Carrier &amp; Tracking"}</th>
+              <th>Warehouse</th>
+              <th>Received</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pageItems
+              .map((order) => {
+                const totalQty = order.items.reduce((sum, p) => sum + p.qty, 0);
+                const printedCarrierList = order.printedCarriers
+                  ? [...new Set(Object.values(order.printedCarriers))].join(", ")
+                  : "";
+                const carrierDisplay =
+                  printedCarrierList ||
+                  (order.shipper && order.shipper !== "Not assigned" ? order.shipper : "—");
+                return `
+                  <tr class="shipped-table-row" data-shipped-row="${escapeHtml(order.id)}">
+                    <td class="shipped-cell-id">${escapeHtml(order.id)}</td>
+                    <td>
+                      <div class="shipped-cell-customer">${escapeHtml(order.recipient)}</div>
+                      <div class="shipped-cell-sub">${escapeHtml(order.destination)}</div>
+                    </td>
+                    <td>${escapeHtml(order.channel)}</td>
+                    <td>
+                      <div class="shipped-cell-qty">${totalQty} ${totalQty === 1 ? "item" : "items"}</div>
+                      <div class="shipped-cell-sub shipped-cell-items-detail" title="${escapeHtml(order.itemsDetail)}">${escapeHtml(order.itemsDetail)}</div>
+                    </td>
+                    <td>
+                      ${isOnHoldView
+                        ? `<div class="shipped-cell-sub shipped-cell-items-detail" title="${escapeHtml(order.orderNote || "")}">${escapeHtml(order.orderNote || "—")}</div>`
+                        : `<div class="shipped-cell-carrier">${escapeHtml(carrierDisplay)}</div>
+                           ${order.tracking ? `<div class="shipped-cell-sub">${escapeHtml(order.tracking)}</div>` : ""}`
+                      }
+                    </td>
+                    <td>${escapeHtml(order.warehouse)}</td>
+                    <td class="shipped-cell-date">${escapeHtml(order.received)}</td>
+                    <td>${isOnHoldView ? `<span class="on-hold-status-pill">On Hold</span>` : `<span class="shipped-status-pill">Shipped</span>`}</td>
+                    <td class="shipped-cell-action">
+                      <button type="button" class="view-btn" data-view="${escapeHtml(order.id)}">View</button>
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
   } else {
     emptyState.hidden = true;
     orderList.innerHTML = pageItems
@@ -1529,12 +1760,22 @@ function renderOrders() {
             : ""
           }
                 ${renderOrderHeaderFlags(order, order.labelPrinted ? order.items : remainingShipments.flatMap((s) => s.items))}
+                ${order.isKitting
+                  ? `<span class="kitting-order-badge ${order.kittingApproved ? "is-approved" : ""}" title="${escapeHtml(order.kitName || "Kitting bundle")}">${order.kittingApproved ? "Kit Approved ✓" : "Kit"}</span>`
+                  : ""
+                }
                 ${isPartiallyShipped
             ? `<span class="partial-shipped-badge" title="${shippedCount} of ${allShipmentsCount} shipments processed">Partially shipped · ${shippedCount}/${allShipmentsCount}</span>`
             : ""
           }
               </div>
-              <div class="order-card-customer">${escapeHtml(order.recipient)}</div>
+              <div class="order-card-customer">
+                ${order.isKitting && order.kitName
+                  ? `<div class="order-card-kit-name">${escapeHtml(order.kitName)}</div>
+                     <div class="order-card-customer-sub">${escapeHtml(order.recipient)}</div>`
+                  : escapeHtml(order.recipient)
+                }
+              </div>
               <div class="order-card-meta">
                 <span>${escapeHtml(order.received)}</span>
                 <span aria-hidden="true">·</span>
@@ -1615,7 +1856,7 @@ function renderOrders() {
         showOrder(orderId);
         return;
       }
-      if (processMode === "single") {
+      if (processMode === "single" || isKittingView) {
         if (!orderObj?.labelPrinted && !getOrderClaim(orderId)) {
           claimOrder(orderId, CURRENT_PICKER);
         }
@@ -1652,6 +1893,14 @@ function renderOrders() {
       }
       toast(`Order ${orderId} released back to available orders.`);
       renderOrders();
+    });
+  });
+
+  orderList.querySelectorAll("[data-shipped-row]").forEach((row) => {
+    row.addEventListener("click", (event) => {
+      if (event.target.closest("[data-view]")) return;
+      const orderId = row.dataset.shippedRow;
+      if (orderId) showOrder(orderId);
     });
   });
 
@@ -1971,15 +2220,24 @@ function renderOrderDetail() {
     !(o.shippedShipmentIds && o.shippedShipmentIds.length) &&
     !isOrderLockedByOther(o.id);
 
+  const hideProcessBtn =
+    state.orderView === "shipped" ||
+    state.orderView === "on-hold" ||
+    o.stage === "Sent to shipper" ||
+    o.stage === "On hold";
+
   orderDetailFooter.innerHTML = `
     ${canUnmerge
       ? `<button type="button" class="secondary-btn unmerge-order-btn" id="unmergeFromViewBtn">Unmerge Order</button>`
       : ""
     }
     <button type="button" class="secondary-btn" id="closeDetailModalBtn">Close</button>
-    <button type="button" class="primary-btn" id="toggleFromViewBtn" ${isOrderLockedByOther(o.id) || hasOrderAddressError(o) ? "disabled" : ""}>
-      ${isOrderLockedByOther(o.id) ? "Locked by another picker" : hasOrderAddressError(o) ? "Fix address to process" : "Process Order"}
-    </button>
+    ${hideProcessBtn
+      ? ""
+      : `<button type="button" class="primary-btn" id="toggleFromViewBtn" ${isOrderLockedByOther(o.id) || hasOrderAddressError(o) ? "disabled" : ""}>
+           ${isOrderLockedByOther(o.id) ? "Locked by another picker" : hasOrderAddressError(o) ? "Fix address to process" : "Process Order"}
+         </button>`
+    }
   `;
 
   const unmergeFromViewBtn = document.getElementById("unmergeFromViewBtn");
@@ -2057,29 +2315,32 @@ function renderOrderDetail() {
   }
 
   document.getElementById("closeDetailModalBtn").onclick = closeOrderDetail;
-  document.getElementById("toggleFromViewBtn").onclick = () => {
-    if (isOrderLockedByOther(o.id)) {
-      const claim = getOrderClaim(o.id);
-      toast(`Order ${o.id} is claimed by ${claim?.picker || "another picker"}.`);
-      return;
-    }
-    if (hasOrderAddressError(o)) {
-      toast("Fix the shipping address error before processing this order.");
-      return;
-    }
-    if (!getOrderClaim(o.id)) {
-      claimOrder(o.id, CURRENT_PICKER);
-    }
-    if (processMode === "single") {
-      clearSingleSelectionOnly();
-    }
-    selectOrder(o.id);
-    expandedOrders.add(o.id);
-    focusedOrderId = o.id;
-    pickingMode = false;
-    closeOrderDetail();
-    renderOrders();
-  };
+  const toggleFromViewBtn = document.getElementById("toggleFromViewBtn");
+  if (toggleFromViewBtn) {
+    toggleFromViewBtn.onclick = () => {
+      if (isOrderLockedByOther(o.id)) {
+        const claim = getOrderClaim(o.id);
+        toast(`Order ${o.id} is claimed by ${claim?.picker || "another picker"}.`);
+        return;
+      }
+      if (hasOrderAddressError(o)) {
+        toast("Fix the shipping address error before processing this order.");
+        return;
+      }
+      if (!getOrderClaim(o.id)) {
+        claimOrder(o.id, CURRENT_PICKER);
+      }
+      if (processMode === "single") {
+        clearSingleSelectionOnly();
+      }
+      selectOrder(o.id);
+      expandedOrders.add(o.id);
+      focusedOrderId = o.id;
+      pickingMode = false;
+      closeOrderDetail();
+      renderOrders();
+    };
+  }
 }
 
 function renderRight() {
@@ -2133,7 +2394,7 @@ function renderRight() {
     0
   );
   const focusNavList =
-    processMode === "single"
+    processMode === "single" || state.orderView === "kitting"
       ? getFilteredOrders().filter(
         (x) => !isOrderLockedByOther(x.id) && !hasOrderAddressError(x)
       )
@@ -2328,7 +2589,158 @@ function renderRight() {
             : ""
           }
                 ${renderOrderNotes(o)}
-                ${shipments
+                ${o.isKitting && state.orderView === "kitting"
+            ? (() => {
+              const isKitApproved = Boolean(o.kittingApproved);
+              const kp = getKittingProgress(o);
+              const s = kp.shipment;
+              const shipKey = `${o.id}::${s.id}`;
+              const boxes = getShipmentBoxes(o, s);
+              const primaryBox = boxes[0] || { boxId: "medium" };
+              const selectedRole = kittingApproverRoles.get(o.id) || KITTING_PERMITTED_ROLES[0];
+              return `
+                <div class="kitting-banner">
+                  <div>
+                    <strong>Kit Bundle:</strong> ${escapeHtml(o.kitName || o.itemsDetail)}
+                  </div>
+                  <span class="kitting-status-pill ${isKitApproved || kp.isReadyForApproval ? "is-ready" : ""}">
+                    ${isKitApproved ? "Approved · Moved to Shipping Queue ✓" : kp.isReadyForApproval ? "Ready for Approval" : `${kp.pickedCount}/${kp.totalComponents} components picked`}
+                  </span>
+                </div>
+                <div class="shipment-block">
+                  <div class="shipment-section-row">
+                    <div class="shipment-section-aside">
+                      <div class="shipment-section-title">Kit Components</div>
+                      <div class="shipment-section-sub ${kp.allComponentsPicked ? "is-ready" : ""}">
+                        ${kp.allComponentsPicked
+                          ? "All components picked ✓"
+                          : `${kp.pickedCount}/${kp.totalComponents} picked`
+                        }
+                      </div>
+                    </div>
+                    <div class="shipment-section-content">
+                      <div class="product-list">
+                        ${s.items
+                          .map((p) => {
+                            const pickKey = `${o.id}::${s.id}::${p.sku}`;
+                            const isOutOfStock = isSkuOutOfStock(p.sku);
+                            const isPicked = !isOutOfStock && pickedProducts.has(pickKey);
+                            return `
+                              <div class="product-row ${isPicked ? "is-picked" : ""} ${isOutOfStock ? "is-out-of-stock" : ""}">
+                                <div>
+                                  <div class="product-name">${escapeHtml(p.name)} ${isOutOfStock ? renderOutOfStockBadge() : ""}</div>
+                                  ${renderItemMeta(p.sku)}
+                                </div>
+                                <div class="product-row-actions">
+                                  <span class="qty-pill">× ${p.qty}</span>
+                                  <button
+                                    type="button"
+                                    class="mark-picked-btn ${isPicked ? "is-picked" : ""}"
+                                    data-pick="${escapeHtml(pickKey)}"
+                                    aria-pressed="${isPicked}"
+                                    ${isOutOfStock ? 'disabled title="Out of stock — cannot pick"' : ""}
+                                  >
+                                    ${isPicked ? "Picked ✓" : "Mark as picked"}
+                                  </button>
+                                </div>
+                              </div>
+                            `;
+                          })
+                          .join("")}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="shipment-section-row is-smart-box">
+                    <div class="shipment-section-aside">
+                      <div class="shipment-section-title">Kit Box</div>
+                      <div class="shipment-section-sub ${kp.boxPicked ? "is-ready" : ""}">
+                        ${kp.boxPicked ? "Box picked ✓" : "Pick & confirm kit box"}
+                      </div>
+                    </div>
+                    <div class="shipment-section-content">
+                      <div class="kit-box-pick-row">
+                        <span class="kit-assigned-box">
+                          ${escapeHtml((BOX_CATALOG.find((b) => b.id === primaryBox.boxId) || BOX_CATALOG[1]).name)}
+                        </span>
+                        <button
+                          type="button"
+                          class="mark-picked-btn ${kp.boxPicked ? "is-picked" : ""}"
+                          data-kit-box-pick="${escapeHtml(o.id)}"
+                          aria-pressed="${kp.boxPicked}"
+                        >
+                          ${kp.boxPicked ? "Box Picked ✓" : "Pick Kit Box"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="shipment-section-row">
+                    <div class="shipment-section-aside">
+                      <div class="shipment-section-title">Kitting Complete</div>
+                      <div class="shipment-section-sub ${kp.kittingComplete ? "is-ready" : ""}">
+                        ${kp.kittingComplete
+                          ? "Kit assembled ✓"
+                          : kp.allComponentsPicked && kp.boxPicked
+                            ? "Ready to mark complete"
+                            : "Pick components & box first"
+                        }
+                      </div>
+                    </div>
+                    <div class="shipment-section-content">
+                      <button
+                        type="button"
+                        class="mark-picked-btn kit-complete-btn ${kp.kittingComplete ? "is-picked" : ""}"
+                        data-kit-order-complete="${escapeHtml(o.id)}"
+                        aria-pressed="${kp.kittingComplete}"
+                        ${kp.allComponentsPicked && kp.boxPicked ? "" : 'disabled title="Pick all components and Kit Box first"'}
+                      >
+                        ${kp.kittingComplete ? "Kitting Complete ✓" : "Mark Kitting Complete"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="shipment-section-row shipment-controls">
+                    <div class="shipment-section-aside">
+                      <div class="shipment-section-title">Approval</div>
+                      <div class="shipment-section-sub ${isKitApproved || kp.isReadyForApproval ? "is-selected" : ""}">
+                        ${isKitApproved ? `Approved by ${escapeHtml(selectedRole)} ✓` : kp.isReadyForApproval ? "Permitted role required" : "Mark kitting complete first"}
+                      </div>
+                    </div>
+                    <div class="shipment-section-content">
+                      <div class="kitting-approval-controls">
+                        <div class="shipment-select-wrap">
+                          <select
+                            class="shipment-select"
+                            data-kit-role="${escapeHtml(o.id)}"
+                            aria-label="Permitted approver role for ${escapeHtml(o.id)}"
+                            ${kp.isReadyForApproval && !isKitApproved ? "" : "disabled"}
+                          >
+                            ${KITTING_PERMITTED_ROLES.map(
+                              (role) => `<option value="${escapeHtml(role)}" ${selectedRole === role ? "selected" : ""}>${escapeHtml(role)}</option>`
+                            ).join("")}
+                          </select>
+                          <img src="assets/d3de6.svg" alt="" width="18" height="18" class="shipment-select-chevron" />
+                        </div>
+                        <button
+                          type="button"
+                          class="primary-btn kitting-approve-btn ${isKitApproved ? "is-approved" : ""}"
+                          data-approve-kit="${escapeHtml(o.id)}"
+                          ${kp.isReadyForApproval && !isKitApproved ? "" : "disabled"}
+                        >
+                          ${isKitApproved ? "Approved &amp; In Shipping Queue ✓" : "Approve &amp; Move to Shipping Queue"}
+                        </button>
+                      </div>
+                      <div class="kitting-permission-note">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                        <span>Note: This section will only be shown to users with the <code>kit-release</code> role permission.</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })()
+            : shipments
             .map((s) => {
               const settings = getShipmentSettings(o, s);
               const isOrderPrinted =
@@ -2517,14 +2929,23 @@ function renderRight() {
                         </div>
                         ${isOrderPrinted
                   ? `<div class="shipment-footer">
-                                <button
-                                  type="button"
-                                  class="print-label-sm-btn ready-to-ship-btn ${isShipmentReadyToShip ? "is-done" : ""}"
-                                  data-ready-to-ship="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
-                                  ${isShipmentReadyToShip ? "disabled" : ""}
-                                >
-                                  ${isShipmentReadyToShip ? "Ready to Ship ✓" : "Ready to Ship"}
-                                </button>
+                                ${isShipmentReadyToShip
+                                  ? `<span class="ready-to-ship-done-badge">Ready to Ship ✓</span>
+                                     <button
+                                       type="button"
+                                       class="view-btn cancel-ready-to-ship-btn"
+                                       data-cancel-ready-to-ship="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
+                                     >
+                                       Cancel Ready to Ship
+                                     </button>`
+                                  : `<button
+                                       type="button"
+                                       class="print-label-sm-btn ready-to-ship-btn"
+                                       data-ready-to-ship="${escapeHtml(o.id)}::${escapeHtml(s.id)}"
+                                     >
+                                       Ready to Ship
+                                     </button>`
+                                }
                               </div>`
                   : shipmentAllPicked && effectiveCarrier
                     ? `<div class="shipment-footer">
@@ -2564,7 +2985,7 @@ function renderRight() {
   const focusOrderBackdrop = document.getElementById("focusOrderBackdrop");
   if (focusOrderBackdrop) {
     focusOrderBackdrop.onclick = () => {
-      if (processMode === "single") {
+      if (processMode === "single" || state.orderView === "kitting") {
         clearSingleSelectionOnly();
         focusedOrderId = null;
         renderOrders();
@@ -2578,7 +2999,7 @@ function renderRight() {
   function toggleFocusOrder(orderId) {
     if (!orderId) return;
     if (focusedOrderId === orderId) {
-      if (processMode === "single") {
+      if (processMode === "single" || state.orderView === "kitting") {
         clearSingleSelectionOnly();
         focusedOrderId = null;
         renderOrders();
@@ -2604,13 +3025,17 @@ function renderRight() {
       event.stopPropagation();
       const targetId = btn.dataset.focusNav;
       if (!targetId) return;
-      if (processMode === "single") {
+      const isSingleOrKitting = processMode === "single" || state.orderView === "kitting";
+      if (isSingleOrKitting) {
         clearSingleSelectionOnly();
+        if (!getOrderClaim(targetId)) {
+          claimOrder(targetId, CURRENT_PICKER);
+        }
         selectOrder(targetId);
       }
       focusedOrderId = targetId;
       expandedOrders.add(targetId);
-      if (processMode === "single") {
+      if (isSingleOrKitting) {
         renderOrders();
       } else {
         renderRight();
@@ -2754,6 +3179,79 @@ function renderRight() {
     };
   });
 
+  rightContent.querySelectorAll("[data-kit-order-complete]").forEach((btn) => {
+    btn.onclick = () => {
+      const orderId = btn.dataset.kitOrderComplete;
+      if (!orderId) return;
+      if (kittingCompletedOrders.has(orderId)) {
+        kittingCompletedOrders.delete(orderId);
+      } else {
+        kittingCompletedOrders.add(orderId);
+        addOrderLog(orderId, {
+          action: "Kitting Complete",
+          actor: CURRENT_PICKER,
+          detail: "All kit components and box assembled & marked complete",
+          type: "picked"
+        });
+      }
+      renderOrders();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-kit-box-pick]").forEach((btn) => {
+    btn.onclick = () => {
+      const orderId = btn.dataset.kitBoxPick;
+      if (!orderId) return;
+      if (kittingBoxPicked.has(orderId)) {
+        kittingBoxPicked.delete(orderId);
+        kittingCompletedOrders.delete(orderId);
+      } else {
+        kittingBoxPicked.add(orderId);
+        addOrderLog(orderId, {
+          action: "Kit Box Picked",
+          actor: CURRENT_PICKER,
+          detail: "Kit box picked and assigned",
+          type: "picked"
+        });
+      }
+      renderOrders();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-kit-role]").forEach((sel) => {
+    sel.onchange = () => {
+      const orderId = sel.dataset.kitRole;
+      if (orderId) kittingApproverRoles.set(orderId, sel.value);
+    };
+  });
+
+  rightContent.querySelectorAll("[data-approve-kit]").forEach((btn) => {
+    btn.onclick = () => {
+      const orderId = btn.dataset.approveKit;
+      const order = ORDERS.find((x) => x.id === orderId);
+      if (!order) return;
+      const kp = getKittingProgress(order);
+      if (!kp.isReadyForApproval) {
+        toast("Mark all components Kitting Complete and pick the Kit Box first.");
+        return;
+      }
+      const role = kittingApproverRoles.get(orderId) || KITTING_PERMITTED_ROLES[0];
+      order.kittingApproved = true;
+      order.stage = "Packing";
+      deselectOrder(orderId);
+      orderClaims.delete(orderId);
+      addOrderLog(orderId, {
+        action: "Kitting Approved",
+        actor: role,
+        detail: `Kit approved by ${role} and moved to Shipping Queue`,
+        type: "shipped"
+      });
+      toast(`Kit ${orderId} approved by ${role} and moved to Shipping Queue.`);
+      updateFulfilledCount();
+      renderOrders();
+    };
+  });
+
   rightContent.querySelectorAll("[data-pick]").forEach((btn) => {
     btn.onclick = () => {
       const wasAllPicked = areAllSelectedProductsPicked();
@@ -2821,6 +3319,30 @@ function renderRight() {
         type: "shipped"
       });
       toast(`Order ${orderId}${shipmentId ? ` (${shipmentId})` : ""} marked Ready to Ship.`);
+      updateFulfilledCount();
+      renderOrders();
+    };
+  });
+
+  rightContent.querySelectorAll("[data-cancel-ready-to-ship]").forEach((btn) => {
+    btn.onclick = () => {
+      const [orderId, shipmentId] = (btn.dataset.cancelReadyToShip || "").split("::");
+      const order = ORDERS.find((x) => x.id === orderId);
+      if (!order) return;
+      if (Array.isArray(order.readyToShipShipments) && shipmentId) {
+        order.readyToShipShipments = order.readyToShipShipments.filter((id) => id !== shipmentId);
+      } else {
+        order.readyToShipShipments = [];
+      }
+      order.readyToShip = false;
+      order.stage = "Packing";
+      addOrderLog(orderId, {
+        action: "Ready to Ship Cancelled",
+        actor: CURRENT_PICKER,
+        detail: `${shipmentId || "Order"} ready-to-ship status cancelled`,
+        type: "release"
+      });
+      toast(`Order ${orderId}${shipmentId ? ` (${shipmentId})` : ""} Ready to Ship cancelled.`);
       updateFulfilledCount();
       renderOrders();
     };
@@ -3191,11 +3713,28 @@ function syncSelectStyle(selectEl) {
   selectEl.classList.toggle("has-value", Boolean(selectEl.value));
 }
 
+function updateClearSearchButton() {
+  if (!clearSearchBtn || !searchInput) return;
+  clearSearchBtn.hidden = !searchInput.value;
+}
+
 searchInput.addEventListener("input", (event) => {
   state.search = event.target.value;
   state.page = 1;
+  updateClearSearchButton();
   renderOrders();
 });
+
+if (clearSearchBtn) {
+  clearSearchBtn.addEventListener("click", () => {
+    searchInput.value = "";
+    state.search = "";
+    state.page = 1;
+    updateClearSearchButton();
+    renderOrders();
+    searchInput.focus();
+  });
+}
 
 dateSortFilter.addEventListener("change", (event) => {
   state.dateSort = event.target.value;
@@ -3227,6 +3766,7 @@ clearAllBtn.addEventListener("click", () => {
   state.page = 1;
 
   searchInput.value = "";
+  updateClearSearchButton();
   partialFilter.checked = false;
   addressIssueFilter.checked = false;
   dateSortFilter.value = "asc";
